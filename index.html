@@ -1,0 +1,2806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AtelierGrid — 2D Floor Plan &amp; Interior Spatial Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Space Grotesk', 'Inter', 'sans-serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            alabaster: '#F7F5F0',
+            surface: '#FFFFFF',
+            stone: '#DCD7CD',
+            stoneLight: '#EFECE6',
+            ink: '#1A1D20',
+            slateMuted: '#5C6166',
+            terracotta: '#C8553D',
+            terracottaTint: '#FAEDE9',
+            sage: '#2E6F5E',
+            sageTint: '#EAF3F0',
+            amberWarn: '#D97706',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #F7F5F0;
+      color: #1A1D20;
+      font-family: 'Inter', system-ui, sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cad-panel {
+      background-color: #FFFFFF;
+      border: 1px solid #DCD7CD;
+      box-shadow: 0 1px 2px rgba(26, 29, 32, 0.04);
+    }
+
+    .tool-btn {
+      border: 1px solid #DCD7CD;
+      background-color: #FFFFFF;
+      color: #1A1D20;
+      transition: all 0.12s ease;
+    }
+
+    .tool-btn:hover {
+      background-color: #EFECE6;
+      border-color: #B8B2A6;
+    }
+
+    .tool-btn.active {
+      background-color: #1A1D20;
+      border-color: #1A1D20;
+      color: #F7F5F0;
+    }
+
+    .tool-btn.erase-active {
+      background-color: #C8553D;
+      border-color: #C8553D;
+      color: #FFFFFF;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F7F5F0;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #C9C3B8;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #9E978B;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-terracotta selection:text-white">
+
+  <!-- Toast Status Container -->
+  <div id="toast-container" aria-live="polite" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs sm:max-w-sm"></div>
+
+  <!-- TOP ARCHITECTURAL DRAFTING HEADER -->
+  <header class="sticky top-0 z-30 bg-surface/95 backdrop-blur-xs border-b border-stone">
+    <div class="max-w-[1680px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+
+      <!-- Left: Brand Identity & Project Switcher -->
+      <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-lg bg-ink text-alabaster flex items-center justify-center shrink-0 shadow-2xs">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="18" height="18" rx="1" />
+              <path d="M3 10h11v11" />
+              <path d="M14 3v4" />
+              <path d="M14 14h7" />
+              <circle cx="8.5" cy="6.5" r="1" fill="#C8553D" stroke="none" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="font-display font-bold text-base sm:text-lg tracking-tight text-ink leading-none">
+                AtelierGrid
+              </h1>
+              <span class="px-1.5 py-0.5 rounded bg-terracottaTint text-terracotta border border-terracotta/25 font-mono text-[10px] font-semibold">
+                CAD 2D
+              </span>
+            </div>
+            <p class="text-[11px] text-slateMuted mt-0.5 hidden sm:block">
+              Daylight Architectural Floor Plan &amp; Spatial Ergonomics Studio
+            </p>
+          </div>
+        </div>
+
+        <!-- Project Vault Selector -->
+        <div class="flex items-center gap-1 bg-alabaster border border-stone rounded-xl p-1">
+          <label for="project-select" class="sr-only">Active Floor Plan Project</label>
+          <select id="project-select"
+            class="bg-transparent pl-2 pr-5 py-1 text-xs sm:text-sm font-semibold text-ink focus:outline-none cursor-pointer max-w-[175px] sm:max-w-[235px] truncate">
+          </select>
+          <button type="button" id="btn-new-project" title="New / Preset Floor Plan"
+            class="px-2 py-1 rounded-lg bg-surface hover:bg-stoneLight border border-stone text-ink font-mono text-xs font-semibold transition">
+            + Preset
+          </button>
+          <button type="button" id="btn-rename-project" title="Rename Project"
+            class="px-2 py-1 rounded-lg hover:bg-surface text-slateMuted hover:text-ink font-mono text-xs transition">
+            ✎
+          </button>
+          <button type="button" id="btn-delete-project" title="Delete Project"
+            class="px-2 py-1 rounded-lg hover:bg-terracottaTint text-slateMuted hover:text-terracotta font-mono text-xs transition">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- Center: Undo/Redo, Grid Snap & Unit System -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center rounded-xl border border-stone bg-surface overflow-hidden">
+          <button type="button" id="btn-undo" title="Undo (Ctrl+Z)" disabled
+            class="px-2.5 py-1.5 text-xs font-mono font-semibold text-ink hover:bg-stoneLight disabled:opacity-35 transition">
+            ↶ Undo
+          </button>
+          <button type="button" id="btn-redo" title="Redo (Ctrl+Y)" disabled
+            class="px-2.5 py-1.5 text-xs font-mono font-semibold text-ink hover:bg-stoneLight border-l border-stone disabled:opacity-35 transition">
+            ↷ Redo
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1 bg-alabaster border border-stone rounded-xl px-2 py-1">
+          <span class="font-mono text-[10px] font-semibold uppercase text-slateMuted">Snap:</span>
+          <button type="button" data-snap="10" class="snap-btn px-2 py-0.5 rounded-lg font-mono text-xs font-semibold bg-ink text-alabaster">10cm</button>
+          <button type="button" data-snap="25" class="snap-btn px-2 py-0.5 rounded-lg font-mono text-xs font-semibold text-slateMuted hover:text-ink">25cm</button>
+          <button type="button" data-snap="50" class="snap-btn px-2 py-0.5 rounded-lg font-mono text-xs font-semibold text-slateMuted hover:text-ink">50cm</button>
+        </div>
+
+        <div role="group" aria-label="Measurement Units" class="flex items-center rounded-xl border border-stone bg-alabaster p-0.5 font-mono text-xs">
+          <button type="button" id="btn-unit-metric" class="px-2.5 py-1 rounded-lg bg-surface text-ink font-semibold shadow-2xs">
+            Metric (m)
+          </button>
+          <button type="button" id="btn-unit-imperial" class="px-2.5 py-1 rounded-lg text-slateMuted hover:text-ink font-medium">
+            Imperial (ft)
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: Ergonomics Overlay & Export Actions -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button type="button" id="btn-toggle-clearance"
+          class="px-3 py-1.5 rounded-xl border border-sage/35 bg-sageTint text-sage hover:bg-sage hover:text-white text-xs font-semibold transition flex items-center gap-1.5">
+          <span id="clearance-dot" class="w-2 h-2 rounded-full bg-sage"></span>
+          <span>Clearance: <strong id="clearance-status-label">ON</strong></span>
+        </button>
+
+        <button type="button" id="btn-export-png"
+          class="px-2.5 py-1.5 rounded-xl bg-surface hover:bg-stoneLight border border-stone text-xs font-semibold text-ink transition">
+          📷 PNG
+        </button>
+        <button type="button" id="btn-export-json"
+          class="px-2.5 py-1.5 rounded-xl bg-surface hover:bg-stoneLight border border-stone text-xs font-semibold text-ink transition">
+          Export JSON
+        </button>
+        <label for="input-import-json"
+          class="px-2.5 py-1.5 rounded-xl bg-surface hover:bg-stoneLight border border-stone text-xs font-semibold text-ink transition cursor-pointer">
+          Import
+        </label>
+        <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+      </div>
+    </div>
+
+    <!-- Mobile Panel Switcher Tabs -->
+    <nav aria-label="Studio Drawers" class="lg:hidden px-3 pb-2 flex items-center gap-1.5 overflow-x-auto">
+      <button type="button" data-mobile-view="canvas" class="mobile-view-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-ink text-alabaster shrink-0">
+        Drafting Canvas
+      </button>
+      <button type="button" data-mobile-view="catalog" class="mobile-view-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface border border-stone text-slateMuted shrink-0">
+        Furniture Catalog
+      </button>
+      <button type="button" data-mobile-view="inspector" class="mobile-view-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface border border-stone text-slateMuted shrink-0">
+        Inspector &amp; Metrics
+      </button>
+    </nav>
+  </header>
+
+  <!-- MAIN 3-PANE ARCHITECTURAL WORKSPACE -->
+  <main class="flex-1 max-w-[1680px] w-full mx-auto px-3 sm:px-5 py-3 sm:py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+    <!-- LEFT SIDEBAR (3 cols): ARCHITECTURAL FURNITURE & FIXTURE LIBRARY -->
+    <aside id="pane-catalog" aria-labelledby="catalog-heading" class="lg:col-span-3 cad-panel rounded-2xl p-4 flex flex-col gap-3.5">
+      <div class="flex items-center justify-between border-b border-stone pb-2.5">
+        <div>
+          <span class="font-mono text-[10px] font-semibold uppercase tracking-widest text-slateMuted">01 // CAD BLOCK LIBRARY</span>
+          <h2 id="catalog-heading" class="font-display font-bold text-base text-ink mt-0.5">Furniture &amp; Fixtures</h2>
+        </div>
+        <span id="catalog-count-badge" class="px-2 py-0.5 rounded-full bg-alabaster border border-stone font-mono text-[11px] font-semibold text-slateMuted">
+          0 blocks
+        </span>
+      </div>
+
+      <div>
+        <label for="catalog-search" class="sr-only">Search architectural blocks</label>
+        <input id="catalog-search" type="search" placeholder="Search sofa, queen bed, island..."
+          class="w-full bg-alabaster border border-stone focus:bg-surface focus:border-ink focus:outline-none rounded-xl px-3 py-2 text-xs sm:text-sm text-ink" />
+      </div>
+
+      <div id="catalog-categories" class="flex flex-wrap gap-1.5" role="group" aria-label="Furniture categories"></div>
+
+      <p class="text-[11px] text-slateMuted leading-snug">
+        Click any block to place it in the active room, or drag directly onto the blueprint.
+      </p>
+
+      <div id="catalog-grid" class="grid grid-cols-2 gap-2 max-h-[540px] overflow-y-auto pr-0.5"></div>
+    </aside>
+
+    <!-- CENTER VIEWPORT (6 cols): DAYLIGHT 2D BLUEPRINT DRAFTING CANVAS -->
+    <section id="pane-canvas" aria-labelledby="canvas-heading" class="lg:col-span-6 cad-panel rounded-2xl p-3 sm:p-4 flex flex-col gap-2.5">
+      <!-- Drafting Toolbar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone pb-2.5">
+        <div class="flex flex-wrap items-center gap-1" role="toolbar" aria-label="Drafting Tools">
+          <button type="button" data-tool="select" title="Select & Edit [V]"
+            class="tool-btn active px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1">
+            <span>↖</span><span>Select</span>
+          </button>
+          <button type="button" data-tool="room" title="Draw 4-Wall Room Box [R]"
+            class="tool-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1">
+            <span>⬜</span><span>Room</span>
+          </button>
+          <button type="button" data-tool="wall" title="Draw Wall Chain [W]"
+            class="tool-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1">
+            <span>╱</span><span>Wall</span>
+          </button>
+          <button type="button" data-tool="door" title="Place Door on Wall [D]"
+            class="tool-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1">
+            <span>🚪</span><span>Door</span>
+          </button>
+          <button type="button" data-tool="window" title="Place Window on Wall [G]"
+            class="tool-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1">
+            <span>🪟</span><span>Window</span>
+          </button>
+          <button type="button" data-tool="erase" title="Delete / Eraser [X]"
+            class="tool-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1">
+            <span>⌫</span><span>Erase</span>
+          </button>
+          <button type="button" data-tool="pan" title="Pan Viewport [H]"
+            class="tool-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1">
+            <span>✋</span><span>Pan</span>
+          </button>
+        </div>
+
+        <!-- Wall Thickness & Zoom Controls -->
+        <div class="flex items-center gap-2">
+          <div id="wall-thickness-control" class="hidden items-center gap-1 bg-alabaster border border-stone rounded-xl px-2 py-1 font-mono text-[11px]">
+            <span class="text-slateMuted">Wall:</span>
+            <select id="wall-thickness-select" class="bg-transparent font-semibold text-ink focus:outline-none">
+              <option value="12">12cm Partition</option>
+              <option value="20" selected>20cm Interior</option>
+              <option value="30">30cm Structural</option>
+            </select>
+          </div>
+
+          <div class="flex items-center rounded-xl border border-stone bg-surface font-mono text-xs overflow-hidden">
+            <button type="button" id="btn-zoom-out" title="Zoom Out" class="px-2 py-1 hover:bg-stoneLight font-bold">&minus;</button>
+            <span id="zoom-readout" class="px-2 py-1 bg-alabaster border-x border-stone text-[11px] font-semibold tabular-nums">100%</span>
+            <button type="button" id="btn-zoom-in" title="Zoom In" class="px-2 py-1 hover:bg-stoneLight font-bold">+</button>
+            <button type="button" id="btn-zoom-fit" title="Center & Fit Plan" class="px-2 py-1 hover:bg-stoneLight border-l border-stone text-[10px] font-bold">FIT</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive HTML5 Blueprint Canvas Container -->
+      <div id="canvas-wrapper" class="relative w-full rounded-xl border border-stone bg-alabaster overflow-hidden select-none" style="height: 540px;">
+        <canvas id="blueprint-canvas" class="w-full h-full block touch-none"></canvas>
+
+        <!-- Bottom-Left Live Cursor Coordinates & Tool Hint -->
+        <div class="absolute bottom-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+          <div id="tool-hint-pill" class="px-2.5 py-1 rounded-lg bg-surface/95 border border-stone text-[11px] text-slateMuted shadow-2xs">
+            Click element to select &bull; Drag handles to reshape &bull; <kbd class="font-mono font-semibold text-ink">R</kbd> room &bull; <kbd class="font-mono font-semibold text-ink">Del</kbd> delete
+          </div>
+          <div class="px-2.5 py-1 rounded-lg bg-surface/95 border border-stone font-mono text-[11px] font-semibold text-ink tabular-nums shadow-2xs">
+            X: <span id="cursor-x">0.00m</span> &nbsp; Y: <span id="cursor-y">0.00m</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Legend Strip -->
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slateMuted px-1">
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded-2xs bg-sage/20 border border-sage inline-block"></span>
+            Walkway Zone (40cm buffer)
+          </span>
+          <span class="flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded-2xs bg-terracotta/25 border border-terracotta inline-block"></span>
+            Pinch Point (&lt; 60cm)
+          </span>
+        </div>
+        <span class="font-mono text-[10px]">Shift = free angle &bull; Space+Drag = pan</span>
+      </div>
+    </section>
+
+    <!-- RIGHT INSPECTOR (3 cols): PROPERTIES & SPATIAL ERGONOMICS METRICS -->
+    <aside id="pane-inspector" aria-labelledby="inspector-heading" class="lg:col-span-3 flex flex-col gap-4">
+
+      <!-- 02 // SELECTION PROPERTIES INSPECTOR -->
+      <section class="cad-panel rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between border-b border-stone pb-2.5">
+          <div>
+            <span class="font-mono text-[10px] font-semibold uppercase tracking-widest text-slateMuted">02 // ELEMENT INSPECTOR</span>
+            <h2 id="inspector-heading" class="font-display font-bold text-base text-ink mt-0.5">Selection Properties</h2>
+          </div>
+          <span id="selection-type-badge" class="px-2 py-0.5 rounded bg-alabaster border border-stone font-mono text-[10px] font-semibold text-slateMuted">
+            NONE
+          </span>
+        </div>
+
+        <div id="selection-inspector-body"></div>
+      </section>
+
+      <!-- 03 // LIVE SPATIAL ERGONOMICS & AREA ANALYZER -->
+      <section aria-labelledby="ergonomics-heading" class="cad-panel rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between border-b border-stone pb-2.5">
+          <div>
+            <span class="font-mono text-[10px] font-semibold uppercase tracking-widest text-slateMuted">03 // SPATIAL TELEMETRY</span>
+            <h2 id="ergonomics-heading" class="font-display font-bold text-base text-ink mt-0.5">Room &amp; Clearance Audit</h2>
+          </div>
+          <span id="ergo-score-badge" class="px-2 py-0.5 rounded-full bg-sageTint text-sage border border-sage/25 font-mono text-[10px] font-bold">
+            OPTIMAL
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div class="p-2.5 rounded-xl bg-alabaster border border-stone">
+            <div class="font-mono text-[10px] font-semibold uppercase text-slateMuted">Enclosed Area</div>
+            <div id="stat-room-area" class="font-mono text-base font-bold text-ink tabular-nums mt-0.5">38.0 m²</div>
+            <div id="stat-room-perim" class="font-mono text-[10px] text-slateMuted mt-0.5">Perim: 25.2 m</div>
+          </div>
+
+          <div class="p-2.5 rounded-xl bg-alabaster border border-stone">
+            <div class="font-mono text-[10px] font-semibold uppercase text-slateMuted">Open Floor Ratio</div>
+            <div id="stat-open-ratio" class="font-mono text-base font-bold text-sage tabular-nums mt-0.5">68%</div>
+            <div id="stat-footprint" class="font-mono text-[10px] text-slateMuted mt-0.5">12.1 m² furnished</div>
+          </div>
+
+          <div class="p-2.5 rounded-xl bg-alabaster border border-stone">
+            <div class="font-mono text-[10px] font-semibold uppercase text-slateMuted">Pinch Points</div>
+            <div id="stat-pinch-count" class="font-mono text-base font-bold text-ink tabular-nums mt-0.5">0 alerts</div>
+            <div class="font-mono text-[10px] text-slateMuted mt-0.5">&lt; 60cm clearance</div>
+          </div>
+
+          <div class="p-2.5 rounded-xl bg-alabaster border border-stone">
+            <div class="font-mono text-[10px] font-semibold uppercase text-slateMuted">Est. Fit-Out</div>
+            <div id="stat-budget" class="font-mono text-base font-bold text-ink tabular-nums mt-0.5">$6,450</div>
+            <div id="stat-item-count" class="font-mono text-[10px] text-slateMuted mt-0.5">9 items placed</div>
+          </div>
+        </div>
+
+        <div id="ergonomics-alerts-list" class="flex flex-col gap-1.5 max-h-44 overflow-y-auto"></div>
+      </section>
+
+    </aside>
+
+  </main>
+
+  <!-- NEW / PRESET FLOOR PLAN MODAL -->
+  <div id="preset-modal" role="dialog" aria-modal="true" aria-labelledby="preset-modal-title"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-ink/45 backdrop-blur-xs p-4">
+    <div class="bg-surface border border-stone rounded-2xl max-w-xl w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-stone pb-3">
+        <div>
+          <span class="font-mono text-[10px] font-semibold uppercase tracking-widest text-slateMuted">ARCHITECTURAL TEMPLATES</span>
+          <h3 id="preset-modal-title" class="font-display font-bold text-lg text-ink">Create New Floor Plan</h3>
+        </div>
+        <button type="button" id="btn-close-preset-modal" class="w-8 h-8 rounded-lg bg-alabaster hover:bg-stoneLight text-slateMuted hover:text-ink font-mono text-base flex items-center justify-center">&times;</button>
+      </div>
+
+      <div class="mt-4 flex flex-col gap-3">
+        <div>
+          <label for="new-project-name-input" class="block text-xs font-semibold text-ink mb-1">Project Title</label>
+          <input id="new-project-name-input" type="text" maxlength="44" placeholder="e.g. Garden Pavilion Plan"
+            class="w-full bg-alabaster border border-stone focus:bg-surface focus:border-ink focus:outline-none rounded-xl px-3 py-2 text-sm text-ink" />
+        </div>
+
+        <div class="text-xs font-semibold text-ink">Select Starting Architectural Layout:</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button type="button" data-preset-key="loft" class="preset-choice-btn text-left p-3.5 rounded-xl border-2 border-ink bg-alabaster transition">
+            <div class="font-mono text-[10px] font-bold text-terracotta uppercase">38 m² &bull; 7.6m &times; 5.0m</div>
+            <div class="font-display font-bold text-sm text-ink mt-0.5">Compact Studio Loft</div>
+            <p class="text-xs text-slateMuted mt-1">Open sleeping alcove, compact kitchen counter, sofa &amp; dining nook.</p>
+          </button>
+
+          <button type="button" data-preset-key="scandi" class="preset-choice-btn text-left p-3.5 rounded-xl border border-stone bg-surface hover:border-ink transition">
+            <div class="font-mono text-[10px] font-bold text-sage uppercase">72 m² &bull; 9.0m &times; 8.0m</div>
+            <div class="font-display font-bold text-sm text-ink mt-0.5">Two-Bedroom Scandi Apt</div>
+            <p class="text-xs text-slateMuted mt-1">Primary suite, guest study, open living-dining &amp; island kitchen.</p>
+          </button>
+
+          <button type="button" data-preset-key="office" class="preset-choice-btn text-left p-3.5 rounded-xl border border-stone bg-surface hover:border-ink transition">
+            <div class="font-mono text-[10px] font-bold text-ink uppercase">95 m² &bull; 11.9m &times; 8.0m</div>
+            <div class="font-display font-bold text-sm text-ink mt-0.5">Creative Design Office</div>
+            <p class="text-xs text-slateMuted mt-1">4 studio desks, 8-seat conference table, lounge &amp; material library.</p>
+          </button>
+
+          <button type="button" data-preset-key="blank" class="preset-choice-btn text-left p-3.5 rounded-xl border border-stone bg-surface hover:border-ink transition">
+            <div class="font-mono text-[10px] font-bold text-slateMuted uppercase">CUSTOM &bull; FREEHAND</div>
+            <div class="font-display font-bold text-sm text-ink mt-0.5">Blank Drafting Paper</div>
+            <p class="text-xs text-slateMuted mt-1">Empty grid ready for Room boxes, custom walls, doors &amp; furniture.</p>
+          </button>
+        </div>
+
+        <div class="pt-3 border-t border-stone flex justify-end gap-2">
+          <button type="button" id="btn-cancel-preset-modal" class="px-4 py-2 rounded-xl bg-alabaster text-xs font-semibold text-ink">Cancel</button>
+          <button type="button" id="btn-confirm-create-preset" class="px-5 py-2 rounded-xl bg-ink hover:bg-terracotta text-white text-xs font-semibold transition">
+            Create Floor Plan
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RENAME PROJECT MODAL -->
+  <div id="rename-modal" role="dialog" aria-modal="true" aria-labelledby="rename-modal-title"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-ink/45 backdrop-blur-xs p-4">
+    <div class="bg-surface border border-stone rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+      <h3 id="rename-modal-title" class="font-display font-bold text-base text-ink">Rename Floor Plan</h3>
+      <form id="rename-form" class="mt-3 flex flex-col gap-3">
+        <label for="rename-input" class="sr-only">New Project Name</label>
+        <input id="rename-input" type="text" required maxlength="44"
+          class="w-full bg-alabaster border border-stone focus:bg-surface focus:border-ink focus:outline-none rounded-xl px-3 py-2 text-sm text-ink" />
+        <div class="flex justify-end gap-2">
+          <button type="button" id="btn-cancel-rename" class="px-3.5 py-1.5 rounded-xl bg-alabaster text-xs font-semibold">Cancel</button>
+          <button type="submit" class="px-4 py-1.5 rounded-xl bg-ink text-white text-xs font-semibold">Save Name</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ATELIERGRID — 2D Architectural Floor Plan & Interior Spatial CAD Studio
+     * World units are in CENTIMETERS (cm). 100 cm = 1.00 meter.
+     */
+    (() => {
+      'use strict';
+
+      const STORAGE_KEY = 'ateliergrid_projects_v2';
+      const BASE_PX_PER_CM = 0.72;
+
+      // =========================================================================
+      // 1. ARCHITECTURAL FURNITURE & FIXTURE CATALOG (Dimensions in cm)
+      // =========================================================================
+      const CATALOG_ITEMS = [
+        { type: 'sofa_3',      name: '3-Seat Sofa',        category: 'Living',       w: 220, d: 95,  cost: 1450, fill: '#EAE5DC' },
+        { type: 'armchair',    name: 'Lounge Armchair',    category: 'Living',       w: 85,  d: 85,  cost: 620,  fill: '#EAE5DC' },
+        { type: 'coffee_tbl',  name: 'Coffee Table',       category: 'Living',       w: 120, d: 65,  cost: 340,  fill: '#E3D5C1' },
+        { type: 'bookshelf',   name: 'Credenza / Shelf',   category: 'Living',       w: 160, d: 42,  cost: 480,  fill: '#DFD3C3' },
+        { type: 'rug_large',   name: 'Woven Area Rug',     category: 'Living',       w: 260, d: 180, cost: 390,  fill: '#F1ECE1', isRug: true },
+        { type: 'plant',       name: 'Ficus Planter',      category: 'Living',       w: 55,  d: 55,  cost: 120,  fill: '#DCECE5' },
+
+        { type: 'dining_6',    name: 'Dining Table (6p)',  category: 'Dining',       w: 180, d: 90,  cost: 980,  fill: '#E3D5C1' },
+        { type: 'dining_4',    name: 'Cafe Table (4p)',    category: 'Dining',       w: 110, d: 110, cost: 540,  fill: '#E3D5C1' },
+
+        { type: 'bed_queen',   name: 'Queen Bed',          category: 'Bedroom',      w: 160, d: 200, cost: 1350, fill: '#ECE8E1' },
+        { type: 'bed_single',  name: 'Single Daybed',      category: 'Bedroom',      w: 100, d: 200, cost: 720,  fill: '#ECE8E1' },
+        { type: 'wardrobe',    name: 'Sliding Wardrobe',   category: 'Bedroom',      w: 180, d: 60,  cost: 890,  fill: '#E5E0D8' },
+        { type: 'nightstand',  name: 'Nightstand',         category: 'Bedroom',      w: 50,  d: 45,  cost: 180,  fill: '#E3D5C1' },
+
+        { type: 'island',      name: 'Kitchen Island',     category: 'Kitchen/Bath', w: 200, d: 90,  cost: 1650, fill: '#E8E6E1' },
+        { type: 'kitchen_run', name: 'Kitchen Counter',    category: 'Kitchen/Bath', w: 240, d: 65,  cost: 1900, fill: '#E8E6E1' },
+        { type: 'bathtub',     name: 'Freestanding Tub',   category: 'Kitchen/Bath', w: 170, d: 78,  cost: 1200, fill: '#EBF2F5' },
+        { type: 'vanity_wc',   name: 'Vanity & WC Unit',   category: 'Kitchen/Bath', w: 140, d: 65,  cost: 780,  fill: '#EBF2F5' },
+
+        { type: 'desk_studio', name: 'Studio Desk',        category: 'Workspace',    w: 150, d: 75,  cost: 590,  fill: '#E5DDD0' },
+        { type: 'conf_table',  name: 'Conference Table',   category: 'Workspace',    w: 280, d: 110, cost: 1750, fill: '#E3D5C1' }
+      ];
+
+      const CATEGORIES = ['All', 'Living', 'Dining', 'Bedroom', 'Kitchen/Bath', 'Workspace'];
+
+      // =========================================================================
+      // 2. ARCHITECTURAL ROOM PRESETS (Dimensions in cm)
+      // =========================================================================
+      function buildPresetProject(key, customName = '') {
+        const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+
+        if (key === 'scandi') {
+          const w1 = { id: uid(), x1: 0,   y1: 0,   x2: 900, y2: 0,   thickness: 25 };
+          const w2 = { id: uid(), x1: 900, y1: 0,   x2: 900, y2: 800, thickness: 25 };
+          const w3 = { id: uid(), x1: 900, y1: 800, x2: 0,   y2: 800, thickness: 25 };
+          const w4 = { id: uid(), x1: 0,   y1: 800, x2: 0,   y2: 0,   thickness: 25 };
+          const w5 = { id: uid(), x1: 360, y1: 0,   x2: 360, y2: 270, thickness: 15 };
+          const w6 = { id: uid(), x1: 0,   y1: 360, x2: 360, y2: 360, thickness: 15 };
+          const w7 = { id: uid(), x1: 360, y1: 450, x2: 360, y2: 800, thickness: 15 };
+
+          return {
+            id: `proj-${uid()}`,
+            name: customName || 'Two-Bedroom Scandi Apartment (72 m²)',
+            walls: [w1, w2, w3, w4, w5, w6, w7],
+            openings: [
+              { id: uid(), kind: 'door',   wallId: w5.id, t: 0.9,  width: 90,  swing: 1,  side: 1 },
+              { id: uid(), kind: 'door',   wallId: w7.id, t: 0.15, width: 90,  swing: -1, side: 1 },
+              { id: uid(), kind: 'door',   wallId: w3.id, t: 0.52, width: 95,  swing: -1, side: 1 },
+              { id: uid(), kind: 'window', wallId: w1.id, t: 0.2,  width: 160, swing: 1,  side: 1 },
+              { id: uid(), kind: 'window', wallId: w1.id, t: 0.72, width: 220, swing: 1,  side: 1 },
+              { id: uid(), kind: 'window', wallId: w2.id, t: 0.48, width: 220, swing: 1,  side: 1 }
+            ],
+            items: [
+              { id: uid(), type: 'bed_queen',   name: 'Queen Bed',       category: 'Bedroom',      x: 130, y: 160, w: 160, d: 200, rotation: 90,  cost: 1350, locked: false },
+              { id: uid(), type: 'wardrobe',    name: 'Sliding Wardrobe',category: 'Bedroom',      x: 260, y: 45,  w: 160, d: 60,  rotation: 0,   cost: 890,  locked: false },
+              { id: uid(), type: 'bed_single',  name: 'Single Daybed',   category: 'Bedroom',      x: 120, y: 670, w: 100, d: 200, rotation: 90,  cost: 720,  locked: false },
+              { id: uid(), type: 'desk_studio', name: 'Studio Desk',     category: 'Workspace',    x: 110, y: 440, w: 140, d: 70,  rotation: 0,   cost: 590,  locked: false },
+              { id: uid(), type: 'kitchen_run', name: 'Kitchen Counter', category: 'Kitchen/Bath', x: 760, y: 50,  w: 240, d: 65,  rotation: 0,   cost: 1900, locked: false },
+              { id: uid(), type: 'island',      name: 'Kitchen Island',  category: 'Kitchen/Bath', x: 720, y: 210, w: 190, d: 85,  rotation: 0,   cost: 1650, locked: false },
+              { id: uid(), type: 'dining_6',    name: 'Dining Table (6p)',category: 'Dining',      x: 520, y: 200, w: 180, d: 90,  rotation: 90,  cost: 980,  locked: false },
+              { id: uid(), type: 'rug_large',   name: 'Woven Area Rug',  category: 'Living',       x: 680, y: 540, w: 260, d: 180, rotation: 0,   cost: 390,  locked: false, isRug: true },
+              { id: uid(), type: 'sofa_3',      name: '3-Seat Sofa',     category: 'Living',       x: 680, y: 460, w: 220, d: 95,  rotation: 0,   cost: 1450, locked: false },
+              { id: uid(), type: 'coffee_tbl',  name: 'Coffee Table',    category: 'Living',       x: 680, y: 585, w: 120, d: 65,  rotation: 0,   cost: 340,  locked: false },
+              { id: uid(), type: 'plant',       name: 'Ficus Planter',   category: 'Living',       x: 845, y: 735, w: 55,  d: 55,  rotation: 0,   cost: 120,  locked: false }
+            ]
+          };
+        }
+
+        if (key === 'office') {
+          const w1 = { id: uid(), x1: 0,    y1: 0,   x2: 1190, y2: 0,   thickness: 25 };
+          const w2 = { id: uid(), x1: 1190, y1: 0,   x2: 1190, y2: 800, thickness: 25 };
+          const w3 = { id: uid(), x1: 1190, y1: 800, x2: 0,    y2: 800, thickness: 25 };
+          const w4 = { id: uid(), x1: 0,    y1: 800, x2: 0,    y2: 0,   thickness: 25 };
+          const w5 = { id: uid(), x1: 760,  y1: 0,   x2: 760,  y2: 330, thickness: 15 };
+          const w6 = { id: uid(), x1: 760,  y1: 430, x2: 1190, y2: 430, thickness: 15 };
+
+          return {
+            id: `proj-${uid()}`,
+            name: customName || 'Creative Design Office (95 m²)',
+            walls: [w1, w2, w3, w4, w5, w6],
+            openings: [
+              { id: uid(), kind: 'door',   wallId: w6.id, t: 0.25, width: 95,  swing: -1, side: 1 },
+              { id: uid(), kind: 'door',   wallId: w3.id, t: 0.88, width: 100, swing: -1, side: 1 },
+              { id: uid(), kind: 'window', wallId: w1.id, t: 0.22, width: 240, swing: 1,  side: 1 },
+              { id: uid(), kind: 'window', wallId: w1.id, t: 0.81, width: 220, swing: 1,  side: 1 },
+              { id: uid(), kind: 'window', wallId: w2.id, t: 0.76, width: 200, swing: 1,  side: 1 }
+            ],
+            items: [
+              { id: uid(), type: 'desk_studio', name: 'Studio Desk A1',  category: 'Workspace',    x: 210, y: 170, w: 160, d: 80,  rotation: 0,   cost: 590,  locked: false },
+              { id: uid(), type: 'desk_studio', name: 'Studio Desk A2',  category: 'Workspace',    x: 450, y: 170, w: 160, d: 80,  rotation: 0,   cost: 590,  locked: false },
+              { id: uid(), type: 'desk_studio', name: 'Studio Desk B1',  category: 'Workspace',    x: 210, y: 340, w: 160, d: 80,  rotation: 180, cost: 590,  locked: false },
+              { id: uid(), type: 'desk_studio', name: 'Studio Desk B2',  category: 'Workspace',    x: 450, y: 340, w: 160, d: 80,  rotation: 180, cost: 590,  locked: false },
+              { id: uid(), type: 'conf_table',  name: 'Conference Table',category: 'Workspace',    x: 975, y: 215, w: 280, d: 115, rotation: 0,   cost: 1750, locked: false },
+              { id: uid(), type: 'bookshelf',   name: 'Material Library',category: 'Living',       x: 690, y: 180, w: 180, d: 45,  rotation: 90,  cost: 480,  locked: false },
+              { id: uid(), type: 'sofa_3',      name: 'Client Sofa',     category: 'Living',       x: 970, y: 540, w: 220, d: 95,  rotation: 0,   cost: 1450, locked: false },
+              { id: uid(), type: 'coffee_tbl',  name: 'Coffee Table',    category: 'Living',       x: 970, y: 665, w: 120, d: 65,  cost: 340,  locked: false },
+              { id: uid(), type: 'island',      name: 'Espresso Bar',    category: 'Kitchen/Bath', x: 440, y: 690, w: 200, d: 80,  rotation: 0,   cost: 1650, locked: false },
+              { id: uid(), type: 'plant',       name: 'Ficus Planter',   category: 'Living',       x: 65,  y: 65,  w: 60,  d: 60,  rotation: 0,   cost: 120,  locked: false }
+            ]
+          };
+        }
+
+        if (key === 'blank') {
+          return {
+            id: `proj-${uid()}`,
+            name: customName || 'Custom Architectural Plan',
+            walls: [],
+            openings: [],
+            items: []
+          };
+        }
+
+        // Default: Compact Studio Loft (38 m² -> 760cm x 500cm)
+        const w1 = { id: uid(), x1: 0,   y1: 0,   x2: 760, y2: 0,   thickness: 20 };
+        const w2 = { id: uid(), x1: 760, y1: 0,   x2: 760, y2: 500, thickness: 20 };
+        const w3 = { id: uid(), x1: 760, y1: 500, x2: 0,   y2: 500, thickness: 20 };
+        const w4 = { id: uid(), x1: 0,   y1: 500, x2: 0,   y2: 0,   thickness: 20 };
+        const w5 = { id: uid(), x1: 270, y1: 0,   x2: 270, y2: 230, thickness: 15 };
+
+        return {
+          id: `proj-${uid()}`,
+          name: customName || 'Compact Studio Loft (38 m²)',
+          walls: [w1, w2, w3, w4, w5],
+          openings: [
+            { id: uid(), kind: 'door',   wallId: w3.id, t: 0.85, width: 90,  swing: -1, side: 1 },
+            { id: uid(), kind: 'window', wallId: w1.id, t: 0.18, width: 140, swing: 1,  side: 1 },
+            { id: uid(), kind: 'window', wallId: w1.id, t: 0.68, width: 200, swing: 1,  side: 1 },
+            { id: uid(), kind: 'window', wallId: w2.id, t: 0.50, width: 180, swing: 1,  side: 1 }
+          ],
+          items: [
+            { id: uid(), type: 'bed_queen',   name: 'Queen Bed',       category: 'Bedroom',      x: 125, y: 120, w: 160, d: 200, rotation: 0,  cost: 1350, locked: false },
+            { id: uid(), type: 'nightstand',  name: 'Nightstand',      category: 'Bedroom',      x: 235, y: 45,  w: 45,  d: 45,  rotation: 0,  cost: 180,  locked: false },
+            { id: uid(), type: 'kitchen_run', name: 'Kitchen Counter', category: 'Kitchen/Bath', x: 145, y: 360, w: 220, d: 65,  rotation: 90, cost: 1900, locked: false },
+            { id: uid(), type: 'dining_4',    name: 'Cafe Table (4p)', category: 'Dining',       x: 340, y: 370, w: 105, d: 105, rotation: 0,  cost: 540,  locked: false },
+            { id: uid(), type: 'rug_large',   name: 'Woven Area Rug',  category: 'Living',       x: 560, y: 245, w: 240, d: 170, rotation: 0,  cost: 390,  locked: false, isRug: true },
+            { id: uid(), type: 'sofa_3',      name: '3-Seat Sofa',     category: 'Living',       x: 560, y: 120, w: 210, d: 90,  rotation: 0,  cost: 1450, locked: false },
+            { id: uid(), type: 'coffee_tbl',  name: 'Coffee Table',    category: 'Living',       x: 560, y: 255, w: 115, d: 60,  rotation: 0,  cost: 340,  locked: false },
+            { id: uid(), type: 'bookshelf',   name: 'Credenza / Shelf',category: 'Living',       x: 560, y: 455, w: 160, d: 42,  rotation: 0,  cost: 480,  locked: false },
+            { id: uid(), type: 'plant',       name: 'Ficus Planter',   category: 'Living',       x: 710, y: 65,  w: 55,  d: 55,  rotation: 0,  cost: 120,  locked: false }
+          ]
+        };
+      }
+
+      // =========================================================================
+      // 3. APPLICATION STATE & HISTORY STACK
+      // =========================================================================
+      const state = {
+        projects: [],
+        activeProjectId: '',
+        tool: 'select', // 'select' | 'room' | 'wall' | 'door' | 'window' | 'erase' | 'pan'
+        snapCm: 10,
+        unitSystem: 'metric', // 'metric' | 'imperial'
+        showClearanceZones: true,
+        selectedTarget: null, // { kind: 'item'|'wall'|'opening', id: string }
+        catalogCategory: 'All',
+        catalogSearch: '',
+        selectedPresetKey: 'loft',
+        mobileView: 'canvas',
+        camera: { zoom: 1.0, panX: 70, panY: 55 },
+        cursorWorld: { x: 0, y: 0 },
+        shiftPressed: false,
+        spacePressed: false,
+        roomDraftStart: null, // { x, y } when dragging Room Box [R]
+        wallDraftStart: null, // { x, y } when drawing Wall chain [W]
+        hoveredWallSnap: null, // { wall, t, x, y, angleDeg } for Door/Window preview
+        dragSession: null,
+        undoStack: [],
+        redoStack: []
+      };
+
+      function getActiveProject() {
+        return state.projects.find((p) => p.id === state.activeProjectId) || state.projects[0];
+      }
+
+      function pushHistory() {
+        const proj = getActiveProject();
+        if (!proj) return;
+        state.undoStack.push(JSON.stringify({
+          walls: proj.walls,
+          openings: proj.openings,
+          items: proj.items
+        }));
+        if (state.undoStack.length > 50) state.undoStack.shift();
+        state.redoStack = [];
+        syncHistoryButtons();
+      }
+
+      function undo() {
+        const proj = getActiveProject();
+        if (!proj || state.undoStack.length === 0) return;
+        state.redoStack.push(JSON.stringify({
+          walls: proj.walls,
+          openings: proj.openings,
+          items: proj.items
+        }));
+        const prev = JSON.parse(state.undoStack.pop());
+        proj.walls = prev.walls;
+        proj.openings = prev.openings;
+        proj.items = prev.items;
+        state.selectedTarget = null;
+        saveProjects();
+        syncHistoryButtons();
+        refreshAllUI();
+        showToast('Undid last action');
+      }
+
+      function redo() {
+        const proj = getActiveProject();
+        if (!proj || state.redoStack.length === 0) return;
+        state.undoStack.push(JSON.stringify({
+          walls: proj.walls,
+          openings: proj.openings,
+          items: proj.items
+        }));
+        const next = JSON.parse(state.redoStack.pop());
+        proj.walls = next.walls;
+        proj.openings = next.openings;
+        proj.items = next.items;
+        state.selectedTarget = null;
+        saveProjects();
+        syncHistoryButtons();
+        refreshAllUI();
+        showToast('Redid action');
+      }
+
+      function syncHistoryButtons() {
+        document.getElementById('btn-undo').disabled = state.undoStack.length === 0;
+        document.getElementById('btn-redo').disabled = state.redoStack.length === 0;
+      }
+
+      function saveProjects() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            projects: state.projects,
+            activeProjectId: state.activeProjectId
+          }));
+        } catch (_) {}
+      }
+
+      function loadProjects() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.projects) && parsed.projects.length > 0) {
+              state.projects = parsed.projects;
+              state.activeProjectId = parsed.activeProjectId || parsed.projects[0].id;
+              return;
+            }
+          }
+        } catch (_) {}
+
+        const p1 = buildPresetProject('loft');
+        const p2 = buildPresetProject('scandi');
+        const p3 = buildPresetProject('office');
+        state.projects = [p1, p2, p3];
+        state.activeProjectId = p1.id;
+        saveProjects();
+      }
+
+      // =========================================================================
+      // 4. SNAP, GEOMETRY, SHOELACE POLYGON AREA & ERGONOMICS ENGINE
+      // =========================================================================
+      function snapVal(cm) {
+        const step = state.snapCm || 10;
+        return Math.round(cm / step) * step;
+      }
+
+      /**
+       * Magnetic corner/endpoint snap to existing wall endpoints within snapRadiusCm,
+       * falling back to grid snap.
+       */
+      function snapPointWithCorners(wx, wy, proj, snapRadiusCm = 18) {
+        if (proj && Array.isArray(proj.walls)) {
+          let bestPt = null;
+          let bestDist = snapRadiusCm;
+          for (const w of proj.walls) {
+            for (const pt of [{ x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 }]) {
+              const d = Math.hypot(wx - pt.x, wy - pt.y);
+              if (d <= bestDist) {
+                bestDist = d;
+                bestPt = { x: pt.x, y: pt.y };
+              }
+            }
+          }
+          if (bestPt) return bestPt;
+        }
+        return { x: snapVal(wx), y: snapVal(wy) };
+      }
+
+      /**
+       * Constrains `(ex, ey)` relative to `(sx, sy)` to orthogonal 0°/90° axes
+       * unless `Shift` is held for free angles, then snaps.
+       */
+      function constrainWallEndpoint(sx, sy, ex, ey, proj) {
+        let tx = ex;
+        let ty = ey;
+        if (!state.shiftPressed) {
+          const dx = Math.abs(ex - sx);
+          const dy = Math.abs(ey - sy);
+          if (dx >= dy) {
+            ty = sy;
+          } else {
+            tx = sx;
+          }
+        }
+        return snapPointWithCorners(tx, ty, proj, 18);
+      }
+
+      function formatLength(cm) {
+        const val = Number(cm) || 0;
+        if (state.unitSystem === 'imperial') {
+          const totalInches = Math.round(val / 2.54);
+          const sign = totalInches < 0 ? '-' : '';
+          const absIn = Math.abs(totalInches);
+          const feet = Math.floor(absIn / 12);
+          const inches = absIn % 12;
+          return `${sign}${feet}'${inches}"`;
+        }
+        if (Math.abs(val) >= 100) {
+          return `${(val / 100).toFixed(2)} m`;
+        }
+        return `${Math.round(val)} cm`;
+      }
+
+      function formatArea(sqMeters) {
+        if (state.unitSystem === 'imperial') {
+          return `${(sqMeters * 10.7639).toFixed(1)} sq ft`;
+        }
+        return `${sqMeters.toFixed(1)} m²`;
+      }
+
+      function getOpeningPose(op, proj) {
+        const wall = proj?.walls?.find((w) => w.id === op.wallId);
+        if (wall) {
+          const t = Math.max(0.05, Math.min(0.95, op.t ?? 0.5));
+          const x = wall.x1 + (wall.x2 - wall.x1) * t;
+          const y = wall.y1 + (wall.y2 - wall.y1) * t;
+          const angleRad = Math.atan2(wall.y2 - wall.y1, wall.x2 - wall.x1);
+          const thickness = wall.thickness || 20;
+          return { x, y, angleRad, thickness, wall };
+        }
+        return {
+          x: op.x || 0,
+          y: op.y || 0,
+          angleRad: ((op.angle || 0) * Math.PI) / 180,
+          thickness: 20,
+          wall: null
+        };
+      }
+
+      function projectPointOntoWall(px, py, wall) {
+        const dx = wall.x2 - wall.x1;
+        const dy = wall.y2 - wall.y1;
+        const len2 = dx * dx + dy * dy;
+        if (len2 === 0) return { t: 0.5, x: wall.x1, y: wall.y1, dist: Math.hypot(px - wall.x1, py - wall.y1) };
+        let t = ((px - wall.x1) * dx + (py - wall.y1) * dy) / len2;
+        t = Math.max(0.08, Math.min(0.92, t));
+        const cx = wall.x1 + t * dx;
+        const cy = wall.y1 + t * dy;
+        return { t, x: cx, y: cy, dist: Math.hypot(px - cx, py - cy) };
+      }
+
+      /**
+       * Shoelace polygon area & perimeter calculator from connected wall cycles,
+       * with fallback to connected wall bounding envelope when walls are open.
+       */
+      function computeShoelaceRoomMetrics(walls) {
+        if (!Array.isArray(walls) || walls.length === 0) {
+          return { areaSqM: 0, perimeterM: 0, isClosedCycle: false };
+        }
+
+        const keyOf = (x, y) => `${Math.round(x)},${Math.round(y)}`;
+        const adj = new Map();
+        const ptMap = new Map();
+
+        let totalWallLenCm = 0;
+        walls.forEach((w) => {
+          totalWallLenCm += Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
+          const k1 = keyOf(w.x1, w.y1);
+          const k2 = keyOf(w.x2, w.y2);
+          ptMap.set(k1, { x: w.x1, y: w.y1 });
+          ptMap.set(k2, { x: w.x2, y: w.y2 });
+          if (!adj.has(k1)) adj.set(k1, []);
+          if (!adj.has(k2)) adj.set(k2, []);
+          adj.get(k1).push(k2);
+          adj.get(k2).push(k1);
+        });
+
+        // Trace simple cycles using DFS to sum enclosed room areas via Shoelace formula
+        let enclosedAreaCm2 = 0;
+        const seenCycleSignatures = new Set();
+
+        const startKeys = Array.from(adj.keys());
+        for (const startKey of startKeys) {
+          const stack = [[startKey, [startKey]]];
+          while (stack.length > 0) {
+            const [curr, path] = stack.pop();
+            if (path.length > 12) continue;
+            const neighbors = adj.get(curr) || [];
+            for (const nxt of neighbors) {
+              if (nxt === startKey && path.length >= 4) {
+                const sortedSig = [...path].sort().join('|');
+                if (!seenCycleSignatures.has(sortedSig)) {
+                  seenCycleSignatures.add(sortedSig);
+                  let twiceArea = 0;
+                  for (let i = 0; i < path.length; i++) {
+                    const pA = ptMap.get(path[i]);
+                    const pB = ptMap.get(path[(i + 1) % path.length]);
+                    twiceArea += pA.x * pB.y - pB.x * pA.y;
+                  }
+                  const polyArea = Math.abs(twiceArea) / 2;
+                  if (polyArea > 2500) {
+                    enclosedAreaCm2 += polyArea;
+                  }
+                }
+              } else if (!path.includes(nxt)) {
+                stack.push([nxt, [...path, nxt]]);
+              }
+            }
+          }
+        }
+
+        const perimeterM = totalWallLenCm / 100;
+        if (enclosedAreaCm2 > 0) {
+          return {
+            areaSqM: enclosedAreaCm2 / 10000,
+            perimeterM,
+            isClosedCycle: true
+          };
+        }
+
+        // Open wall fallback: bounding envelope of drafted walls
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        walls.forEach((w) => {
+          minX = Math.min(minX, w.x1, w.x2);
+          minY = Math.min(minY, w.y1, w.y2);
+          maxX = Math.max(maxX, w.x1, w.x2);
+          maxY = Math.max(maxY, w.y1, w.y2);
+        });
+        const envAreaSqM = ((maxX - minX) * (maxY - minY)) / 10000;
+        return {
+          areaSqM: Number.isFinite(envAreaSqM) ? envAreaSqM : 0,
+          perimeterM,
+          isClosedCycle: false
+        };
+      }
+
+      function getItemAABB(item) {
+        const rad = ((item.rotation || 0) * Math.PI) / 180;
+        const cos = Math.abs(Math.cos(rad));
+        const sin = Math.abs(Math.sin(rad));
+        const halfW = (item.w * cos + item.d * sin) / 2;
+        const halfH = (item.w * sin + item.d * cos) / 2;
+        return {
+          minX: item.x - halfW,
+          maxX: item.x + halfW,
+          minY: item.y - halfH,
+          maxY: item.y + halfH
+        };
+      }
+
+      function analyzeSpatialErgonomics(proj) {
+        const roomMetrics = computeShoelaceRoomMetrics(proj.walls);
+        const solidItems = proj.items.filter((it) => !it.isRug);
+        const totalFurnitureSqM = solidItems.reduce((sum, it) => sum + (it.w * it.d) / 10000, 0);
+        const totalBudget = proj.items.reduce((sum, it) => sum + (Number(it.cost) || 0), 0);
+
+        const footprintPct = roomMetrics.areaSqM > 0
+          ? Math.min(100, Math.round((totalFurnitureSqM / roomMetrics.areaSqM) * 100))
+          : 0;
+        const openRatioPct = Math.max(0, 100 - footprintPct);
+
+        const pinchZones = [];
+        for (let i = 0; i < solidItems.length; i++) {
+          for (let j = i + 1; j < solidItems.length; j++) {
+            const a = getItemAABB(solidItems[i]);
+            const b = getItemAABB(solidItems[j]);
+            const dx = Math.max(0, Math.max(a.minX - b.maxX, b.minX - a.maxX));
+            const dy = Math.max(0, Math.max(a.minY - b.maxY, b.minY - a.maxY));
+            const gapCm = Math.hypot(dx, dy);
+
+            if (gapCm >= 4 && gapCm < 58) {
+              pinchZones.push({
+                nameA: solidItems[i].name,
+                nameB: solidItems[j].name,
+                gapCm: Math.round(gapCm),
+                x1: (a.minX + a.maxX) / 2,
+                y1: (a.minY + a.maxY) / 2,
+                x2: (b.minX + b.maxX) / 2,
+                y2: (b.minY + b.maxY) / 2
+              });
+            }
+          }
+        }
+
+        return {
+          roomAreaSqM: roomMetrics.areaSqM,
+          perimeterM: roomMetrics.perimeterM,
+          isClosedCycle: roomMetrics.isClosedCycle,
+          totalFurnitureSqM,
+          openRatioPct,
+          totalBudget,
+          pinchZones
+        };
+      }
+
+      // =========================================================================
+      // 5. HTML5 BLUEPRINT CANVAS RENDERER
+      // =========================================================================
+      const canvas = document.getElementById('blueprint-canvas');
+      const ctx = canvas.getContext('2d');
+
+      function resizeCanvasToContainer() {
+        const wrapper = document.getElementById('canvas-wrapper');
+        if (!wrapper) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = wrapper.getBoundingClientRect();
+        canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(300, Math.floor(rect.height * dpr));
+        renderBlueprint();
+      }
+
+      function screenToWorld(sx, sy) {
+        const scale = BASE_PX_PER_CM * state.camera.zoom;
+        return {
+          x: (sx - state.camera.panX) / scale,
+          y: (sy - state.camera.panY) / scale
+        };
+      }
+
+      function renderBlueprint() {
+        const proj = getActiveProject();
+        if (!proj) return;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const viewW = canvas.width / dpr;
+        const viewH = canvas.height / dpr;
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        ctx.fillStyle = '#F7F5F0';
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        const scale = BASE_PX_PER_CM * state.camera.zoom;
+        drawArchitecturalGrid(viewW, viewH, scale);
+
+        ctx.save();
+        ctx.translate(state.camera.panX, state.camera.panY);
+        ctx.scale(scale, scale);
+
+        const ergo = analyzeSpatialErgonomics(proj);
+
+        // 1. Floor Rugs
+        proj.items.filter((it) => it.isRug).forEach((item) => {
+          drawFurnitureBlock(item, isTargetSelected('item', item.id));
+        });
+
+        // 2. Ergonomic Walkthrough & Pinch Zones Overlay
+        if (state.showClearanceZones) {
+          drawErgonomicClearanceOverlay(proj, ergo);
+        }
+
+        // 3. Solid Furniture Blocks
+        proj.items.filter((it) => !it.isRug).forEach((item) => {
+          drawFurnitureBlock(item, isTargetSelected('item', item.id));
+        });
+
+        // 4. Walls & Draggable Start/End Endpoint Handles
+        proj.walls.forEach((wall) => {
+          drawArchitecturalWall(wall, isTargetSelected('wall', wall.id));
+        });
+
+        // 5. Doors & Windows
+        proj.openings.forEach((op) => {
+          drawOpening(op, proj, isTargetSelected('opening', op.id));
+        });
+
+        // 6. Live Ghost Preview for Door / Window Snapping on Wall
+        if ((state.tool === 'door' || state.tool === 'window') && state.hoveredWallSnap) {
+          const snap = state.hoveredWallSnap;
+          drawOpening(
+            {
+              kind: state.tool,
+              x: snap.x,
+              y: snap.y,
+              angle: snap.angleDeg,
+              width: state.tool === 'door' ? 90 : 140,
+              swing: 1
+            },
+            proj,
+            false,
+            true
+          );
+        }
+
+        // 7. Live Room Box [R] Drag Preview
+        if (state.tool === 'room' && state.roomDraftStart) {
+          const x1 = state.roomDraftStart.x;
+          const y1 = state.roomDraftStart.y;
+          const x2 = snapVal(state.cursorWorld.x);
+          const y2 = snapVal(state.cursorWorld.y);
+          const left = Math.min(x1, x2);
+          const top = Math.min(y1, y2);
+          const w = Math.abs(x2 - x1);
+          const d = Math.abs(y2 - y1);
+
+          ctx.save();
+          ctx.fillStyle = 'rgba(46, 111, 94, 0.08)';
+          ctx.fillRect(left, top, w, d);
+          ctx.strokeStyle = '#1A1D20';
+          ctx.lineWidth = 18;
+          ctx.strokeRect(left, top, w, d);
+
+          if (w >= 40 && d >= 40) {
+            drawDimensionPill(left + w / 2, top - 22, `W: ${formatLength(w)}`, '#1A1D20');
+            drawDimensionPill(left - 44, top + d / 2, `D: ${formatLength(d)}`, '#1A1D20');
+            drawDimensionPill(left + w / 2, top + d / 2, `${formatArea((w * d) / 10000)}`, '#2E6F5E');
+          }
+          ctx.restore();
+        }
+
+        // 8. Live Wall Chain [W] Rubber-Band Preview
+        if (state.tool === 'wall' && state.wallDraftStart) {
+          const sx = state.wallDraftStart.x;
+          const sy = state.wallDraftStart.y;
+          const endPt = constrainWallEndpoint(sx, sy, state.cursorWorld.x, state.cursorWorld.y, proj);
+          const thick = Number(document.getElementById('wall-thickness-select').value) || 20;
+
+          ctx.save();
+          ctx.strokeStyle = '#C8553D';
+          ctx.lineWidth = thick;
+          ctx.lineCap = 'square';
+          ctx.setLineDash([12, 8]);
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(endPt.x, endPt.y);
+          ctx.stroke();
+
+          // Corner snap indicator ring
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#C8553D';
+          ctx.beginPath();
+          ctx.arc(endPt.x, endPt.y, 7, 0, Math.PI * 2);
+          ctx.fill();
+
+          const lenCm = Math.hypot(endPt.x - sx, endPt.y - sy);
+          if (lenCm >= 10) {
+            drawDimensionPill((sx + endPt.x) / 2, (sy + endPt.y) / 2 - 22, formatLength(lenCm), '#C8553D');
+          }
+          ctx.restore();
+        }
+
+        ctx.restore();
+        ctx.restore();
+      }
+
+      function drawArchitecturalGrid(viewW, viewH, scale) {
+        const minorStepPx = 25 * scale;
+        const majorStepPx = 100 * scale;
+
+        if (minorStepPx >= 8) {
+          ctx.strokeStyle = 'rgba(26, 29, 32, 0.045)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          const startX = ((state.camera.panX % minorStepPx) + minorStepPx) % minorStepPx;
+          for (let x = startX; x < viewW; x += minorStepPx) {
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, viewH);
+          }
+          const startY = ((state.camera.panY % minorStepPx) + minorStepPx) % minorStepPx;
+          for (let y = startY; y < viewH; y += minorStepPx) {
+            ctx.moveTo(0, y);
+            ctx.lineTo(viewW, y);
+          }
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = 'rgba(26, 29, 32, 0.11)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        const majX = ((state.camera.panX % majorStepPx) + majorStepPx) % majorStepPx;
+        for (let x = majX; x < viewW; x += majorStepPx) {
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, viewH);
+        }
+        const majY = ((state.camera.panY % majorStepPx) + majorStepPx) % majorStepPx;
+        for (let y = majY; y < viewH; y += majorStepPx) {
+          ctx.moveTo(0, y);
+          ctx.lineTo(viewW, y);
+        }
+        ctx.stroke();
+      }
+
+      function drawErgonomicClearanceOverlay(proj, ergo) {
+        proj.items.filter((it) => !it.isRug).forEach((item) => {
+          ctx.save();
+          ctx.translate(item.x, item.y);
+          ctx.rotate(((item.rotation || 0) * Math.PI) / 180);
+          ctx.strokeStyle = 'rgba(46, 111, 94, 0.32)';
+          ctx.fillStyle = 'rgba(46, 111, 94, 0.045)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([6, 6]);
+          const pad = 40;
+          ctx.fillRect(-item.w / 2 - pad, -item.d / 2 - pad, item.w + pad * 2, item.d + pad * 2);
+          ctx.strokeRect(-item.w / 2 - pad, -item.d / 2 - pad, item.w + pad * 2, item.d + pad * 2);
+          ctx.restore();
+        });
+
+        ergo.pinchZones.forEach((pz) => {
+          ctx.save();
+          ctx.strokeStyle = '#C8553D';
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.moveTo(pz.x1, pz.y1);
+          ctx.lineTo(pz.x2, pz.y2);
+          ctx.stroke();
+          drawDimensionPill((pz.x1 + pz.x2) / 2, (pz.y1 + pz.y2) / 2, `⚠ ${formatLength(pz.gapCm)}`, '#C8553D');
+          ctx.restore();
+        });
+      }
+
+      function drawArchitecturalWall(wall, selected) {
+        const thick = wall.thickness || 20;
+        ctx.save();
+        ctx.lineCap = 'square';
+        ctx.strokeStyle = selected ? '#C8553D' : '#1A1D20';
+        ctx.lineWidth = thick;
+        ctx.beginPath();
+        ctx.moveTo(wall.x1, wall.y1);
+        ctx.lineTo(wall.x2, wall.y2);
+        ctx.stroke();
+
+        ctx.strokeStyle = selected ? '#FAEDE9' : '#3A3F45';
+        ctx.lineWidth = Math.max(2, thick * 0.2);
+        ctx.beginPath();
+        ctx.moveTo(wall.x1, wall.y1);
+        ctx.lineTo(wall.x2, wall.y2);
+        ctx.stroke();
+
+        // Start (S) and End (E) Endpoint Handles when Selected
+        if (selected) {
+          [
+            { x: wall.x1, y: wall.y1, tag: 'S' },
+            { x: wall.x2, y: wall.y2, tag: 'E' }
+          ].forEach((pt) => {
+            ctx.fillStyle = '#FFFFFF';
+            ctx.strokeStyle = '#C8553D';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#C8553D';
+            ctx.font = '700 9px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(pt.tag, pt.x, pt.y);
+          });
+        }
+
+        // Length Callout
+        const lenCm = Math.hypot(wall.x2 - wall.x1, wall.y2 - wall.y1);
+        if (lenCm >= 50) {
+          const mx = (wall.x1 + wall.x2) / 2;
+          const my = (wall.y1 + wall.y2) / 2;
+          const angle = Math.atan2(wall.y2 - wall.y1, wall.x2 - wall.x1);
+          const nx = -Math.sin(angle) * (thick / 2 + 18);
+          const ny = Math.cos(angle) * (thick / 2 + 18);
+
+          ctx.font = '600 12.5px "JetBrains Mono", monospace';
+          ctx.fillStyle = selected ? '#C8553D' : '#5C6166';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(formatLength(lenCm), mx + nx, my + ny);
+        }
+
+        ctx.restore();
+      }
+
+      function drawOpening(op, proj, selected, isGhost = false) {
+        const pose = getOpeningPose(op, proj);
+        const w = op.width || 90;
+        ctx.save();
+        if (isGhost) ctx.globalAlpha = 0.65;
+        ctx.translate(pose.x, pose.y);
+        ctx.rotate(pose.angleRad);
+
+        if (op.kind === 'door') {
+          ctx.fillStyle = '#F7F5F0';
+          ctx.fillRect(-w / 2, -(pose.thickness / 2 + 2), w, pose.thickness + 4);
+
+          const swing = op.swing || 1;
+          const side = op.side || 1;
+          ctx.strokeStyle = selected ? '#C8553D' : '#1A1D20';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(-w / 2, 0);
+          ctx.lineTo(-w / 2, swing * side * w);
+          ctx.stroke();
+
+          ctx.strokeStyle = selected ? 'rgba(200, 85, 61, 0.75)' : 'rgba(26, 29, 32, 0.42)';
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([5, 5]);
+          ctx.beginPath();
+          if (swing * side > 0) {
+            ctx.arc(-w / 2, 0, w, 0, Math.PI / 2);
+          } else {
+            ctx.arc(-w / 2, 0, w, -Math.PI / 2, 0);
+          }
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.strokeStyle = selected ? '#C8553D' : '#1A1D20';
+          ctx.lineWidth = 2.5;
+          ctx.fillRect(-w / 2, -10, w, 20);
+          ctx.strokeRect(-w / 2, -10, w, 20);
+
+          ctx.strokeStyle = '#2E6F5E';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-w / 2, 0);
+          ctx.lineTo(w / 2, 0);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function drawFurnitureBlock(item, selected) {
+        const hw = item.w / 2;
+        const hd = item.d / 2;
+        const meta = CATALOG_ITEMS.find((c) => c.type === item.type);
+        const fill = meta ? meta.fill : '#EAE5DC';
+
+        ctx.save();
+        ctx.translate(item.x, item.y);
+        ctx.rotate(((item.rotation || 0) * Math.PI) / 180);
+
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = selected ? '#C8553D' : '#1A1D20';
+        ctx.lineWidth = selected ? 3 : 2;
+        if (item.isRug) ctx.setLineDash([6, 4]);
+        ctx.fillRect(-hw, -hd, item.w, item.d);
+        ctx.strokeRect(-hw, -hd, item.w, item.d);
+        ctx.setLineDash([]);
+
+        ctx.strokeStyle = 'rgba(26, 29, 32, 0.45)';
+        ctx.lineWidth = 1.5;
+
+        if (item.type === 'bed_queen' || item.type === 'bed_single') {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(-hw + 4, -hd + 4, item.w - 8, 16);
+          ctx.strokeRect(-hw + 4, -hd + 4, item.w - 8, 16);
+          const pillowW = item.type === 'bed_queen' ? (item.w - 24) / 2 : item.w - 20;
+          ctx.fillRect(-hw + 8, -hd + 24, pillowW, 28);
+          ctx.strokeRect(-hw + 8, -hd + 24, pillowW, 28);
+          if (item.type === 'bed_queen') {
+            ctx.fillRect(4, -hd + 24, pillowW, 28);
+            ctx.strokeRect(4, -hd + 24, pillowW, 28);
+          }
+          ctx.beginPath();
+          ctx.moveTo(-hw, -hd + 64);
+          ctx.lineTo(hw, -hd + 64);
+          ctx.stroke();
+        } else if (item.type === 'sofa_3' || item.type === 'armchair') {
+          ctx.strokeRect(-hw, -hd, item.w, 18);
+          ctx.strokeRect(-hw, -hd + 18, 16, item.d - 18);
+          ctx.strokeRect(hw - 16, -hd + 18, 16, item.d - 18);
+        } else if (item.type === 'kitchen_run' || item.type === 'island') {
+          ctx.strokeRect(-hw + 18, -hd + 14, 48, 36);
+          ctx.beginPath();
+          ctx.arc(-hw + 42, -hd + 32, 4, 0, Math.PI * 2);
+          ctx.stroke();
+          [
+            [hw - 48, -hd + 22],
+            [hw - 26, -hd + 22],
+            [hw - 48, -hd + 42],
+            [hw - 26, -hd + 42]
+          ].forEach(([bx, by]) => {
+            ctx.beginPath();
+            ctx.arc(bx, by, 7, 0, Math.PI * 2);
+            ctx.stroke();
+          });
+        } else if (item.type === 'bathtub') {
+          ctx.beginPath();
+          ctx.roundRect(-hw + 10, -hd + 10, item.w - 20, item.d - 20, 22);
+          ctx.stroke();
+        } else if (item.type === 'plant') {
+          ctx.beginPath();
+          ctx.arc(0, 0, Math.min(hw, hd) - 4, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        if (item.w >= 70 && item.d >= 38) {
+          ctx.fillStyle = '#1A1D20';
+          ctx.font = '600 11px "Inter", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(item.name, 0, item.type.startsWith('bed') ? 16 : 0, item.w - 14);
+        }
+
+        if (selected) {
+          ctx.strokeStyle = '#C8553D';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(-hw - 4, -hd - 4, item.w + 8, item.d + 8);
+          ctx.beginPath();
+          ctx.moveTo(0, -hd - 4);
+          ctx.lineTo(0, -hd - 26);
+          ctx.stroke();
+          ctx.fillStyle = '#C8553D';
+          ctx.beginPath();
+          ctx.arc(0, -hd - 28, 7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      function drawDimensionPill(wx, wy, text, bgColor = '#1A1D20') {
+        ctx.save();
+        ctx.font = '700 11.5px "JetBrains Mono", monospace';
+        const metrics = ctx.measureText(text);
+        const padX = 7;
+        const boxW = metrics.width + padX * 2;
+        const boxH = 20;
+
+        ctx.fillStyle = bgColor;
+        ctx.beginPath();
+        ctx.roundRect(wx - boxW / 2, wy - boxH / 2, boxW, boxH, 4);
+        ctx.fill();
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, wx, wy);
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 6. HIT-TESTING & CANVAS POINTER INTERACTION
+      // =========================================================================
+      function isTargetSelected(kind, id) {
+        return state.selectedTarget && state.selectedTarget.kind === kind && state.selectedTarget.id === id;
+      }
+
+      function pointToSegmentDist(px, py, x1, y1, x2, y2) {
+        const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+        if (l2 === 0) return Math.hypot(px - x1, py - y1);
+        let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
+        t = Math.max(0, Math.min(1, t));
+        return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+      }
+
+      function findNearestWallSnap(wx, wy, proj, maxDistCm = 28) {
+        if (!proj || !Array.isArray(proj.walls)) return null;
+        let best = null;
+        let bestDist = maxDistCm;
+        for (const w of proj.walls) {
+          const p = projectPointOntoWall(wx, wy, w);
+          if (p.dist <= bestDist) {
+            bestDist = p.dist;
+            const deg = Math.round((Math.atan2(w.y2 - w.y1, w.x2 - w.x1) * 180) / Math.PI);
+            best = { wall: w, t: p.t, x: p.x, y: p.y, angleDeg: deg };
+          }
+        }
+        return best;
+      }
+
+      function hitTestWorld(wx, wy, proj) {
+        if (!proj) return null;
+
+        // 1. Selected wall endpoint handles (Start 'start', End 'end')
+        if (state.selectedTarget && state.selectedTarget.kind === 'wall') {
+          const selWall = proj.walls.find((w) => w.id === state.selectedTarget.id);
+          if (selWall) {
+            if (Math.hypot(wx - selWall.x1, wy - selWall.y1) <= 14) {
+              return { kind: 'wall-endpoint', id: selWall.id, endpoint: 'start' };
+            }
+            if (Math.hypot(wx - selWall.x2, wy - selWall.y2) <= 14) {
+              return { kind: 'wall-endpoint', id: selWall.id, endpoint: 'end' };
+            }
+          }
+        }
+
+        // 2. Selected item rotation handle
+        if (state.selectedTarget && state.selectedTarget.kind === 'item') {
+          const selItem = proj.items.find((i) => i.id === state.selectedTarget.id);
+          if (selItem && !selItem.locked) {
+            const rad = ((selItem.rotation || 0) * Math.PI) / 180;
+            const distKnob = selItem.d / 2 + 28;
+            const kx = selItem.x + Math.sin(rad) * distKnob;
+            const ky = selItem.y - Math.cos(rad) * distKnob;
+            if (Math.hypot(wx - kx, wy - ky) <= 15) {
+              return { kind: 'rotate-knob', id: selItem.id };
+            }
+          }
+        }
+
+        // 3. Doors & Windows
+        for (const op of [...proj.openings].reverse()) {
+          const pose = getOpeningPose(op, proj);
+          if (Math.hypot(wx - pose.x, wy - pose.y) <= (op.width || 90) / 2 + 12) {
+            return { kind: 'opening', id: op.id };
+          }
+        }
+
+        // 4. Walls
+        for (const wall of [...proj.walls].reverse()) {
+          const d = pointToSegmentDist(wx, wy, wall.x1, wall.y1, wall.x2, wall.y2);
+          if (d <= (wall.thickness || 20) / 2 + 10) {
+            return { kind: 'wall', id: wall.id };
+          }
+        }
+
+        // 5. Furniture Items (solid first, then rugs)
+        const orderedItems = [
+          ...proj.items.filter((i) => !i.isRug).reverse(),
+          ...proj.items.filter((i) => i.isRug).reverse()
+        ];
+        for (const item of orderedItems) {
+          const rad = (-(item.rotation || 0) * Math.PI) / 180;
+          const dx = wx - item.x;
+          const dy = wy - item.y;
+          const lx = dx * Math.cos(rad) - dy * Math.sin(rad);
+          const ly = dx * Math.sin(rad) + dy * Math.cos(rad);
+          if (Math.abs(lx) <= item.w / 2 + 4 && Math.abs(ly) <= item.d / 2 + 4) {
+            return { kind: 'item', id: item.id };
+          }
+        }
+
+        return null;
+      }
+
+      function removeTargetElement(proj, kind, id) {
+        if (!proj || !kind || !id) return false;
+        if (kind === 'item') {
+          proj.items = proj.items.filter((i) => i.id !== id);
+          return true;
+        }
+        if (kind === 'wall') {
+          proj.walls = proj.walls.filter((w) => w.id !== id);
+          // Also remove openings hosted on the deleted wall
+          proj.openings = proj.openings.filter((o) => o.wallId !== id);
+          return true;
+        }
+        if (kind === 'opening') {
+          proj.openings = proj.openings.filter((o) => o.id !== id);
+          return true;
+        }
+        return false;
+      }
+
+      function setupCanvasInteractions() {
+        canvas.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          if (state.tool === 'wall' && state.wallDraftStart) {
+            state.wallDraftStart = null;
+            renderBlueprint();
+            showToast('Finished wall chain');
+          }
+        });
+
+        canvas.addEventListener('pointerdown', (e) => {
+          const rect = canvas.getBoundingClientRect();
+          const sx = e.clientX - rect.left;
+          const sy = e.clientY - rect.top;
+          const world = screenToWorld(sx, sy);
+          const proj = getActiveProject();
+          if (!proj) return;
+
+          // Panning mode or Spacebar
+          if (state.tool === 'pan' || state.spacePressed || e.button === 1) {
+            state.dragSession = {
+              mode: 'pan',
+              startScreenX: sx,
+              startScreenY: sy,
+              origPanX: state.camera.panX,
+              origPanY: state.camera.panY
+            };
+            canvas.setPointerCapture(e.pointerId);
+            return;
+          }
+
+          // Room Box [R] Drag Tool
+          if (state.tool === 'room') {
+            const startPt = snapPointWithCorners(world.x, world.y, proj, 18);
+            state.roomDraftStart = startPt;
+            state.dragSession = { mode: 'room-box' };
+            canvas.setPointerCapture(e.pointerId);
+            return;
+          }
+
+          // Wall [W] Click-Start -> Click-End Tool
+          if (state.tool === 'wall') {
+            if (!state.wallDraftStart) {
+              state.wallDraftStart = snapPointWithCorners(world.x, world.y, proj, 18);
+            } else {
+              const endPt = constrainWallEndpoint(
+                state.wallDraftStart.x,
+                state.wallDraftStart.y,
+                world.x,
+                world.y,
+                proj
+              );
+              const len = Math.hypot(endPt.x - state.wallDraftStart.x, endPt.y - state.wallDraftStart.y);
+              if (len >= 10) {
+                pushHistory();
+                const thickness = Number(document.getElementById('wall-thickness-select').value) || 20;
+                const newWall = {
+                  id: `wall-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                  x1: state.wallDraftStart.x,
+                  y1: state.wallDraftStart.y,
+                  x2: endPt.x,
+                  y2: endPt.y,
+                  thickness
+                };
+                proj.walls.push(newWall);
+                state.selectedTarget = { kind: 'wall', id: newWall.id };
+                state.wallDraftStart = { x: endPt.x, y: endPt.y };
+                saveProjects();
+                refreshAllUI();
+                showToast(`Added ${formatLength(len)} wall (Right-click or Esc to end chain)`);
+              } else {
+                state.wallDraftStart = null;
+              }
+            }
+            renderBlueprint();
+            return;
+          }
+
+          // Door [D] or Window [G] Host-Wall Snapping Tool
+          if (state.tool === 'door' || state.tool === 'window') {
+            const snap = state.hoveredWallSnap || findNearestWallSnap(world.x, world.y, proj, 36);
+            if (!snap) {
+              showToast('Move cursor over a wall to snap door or window');
+              return;
+            }
+            pushHistory();
+            const newOp = {
+              id: `op-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+              kind: state.tool,
+              wallId: snap.wall.id,
+              t: snap.t,
+              width: state.tool === 'door' ? 90 : 140,
+              swing: 1,
+              side: 1
+            };
+            proj.openings.push(newOp);
+            state.selectedTarget = { kind: 'opening', id: newOp.id };
+            state.hoveredWallSnap = null;
+            setActiveTool('select');
+            saveProjects();
+            refreshAllUI();
+            showToast(`Placed ${newOp.kind === 'door' ? 'Door' : 'Window'} on wall`);
+            return;
+          }
+
+          // Erase / Delete [X] Tool
+          if (state.tool === 'erase') {
+            const hit = hitTestWorld(world.x, world.y, proj);
+            if (hit && (hit.kind === 'item' || hit.kind === 'wall' || hit.kind === 'opening')) {
+              pushHistory();
+              removeTargetElement(proj, hit.kind, hit.id);
+              if (state.selectedTarget?.id === hit.id) state.selectedTarget = null;
+              saveProjects();
+              refreshAllUI();
+              showToast(`Deleted ${hit.kind}`);
+            }
+            return;
+          }
+
+          // Select [V] Tool: Handles, Items, Openings, Walls
+          const hit = hitTestWorld(world.x, world.y, proj);
+          if (!hit) {
+            state.selectedTarget = null;
+            renderInspector();
+            renderBlueprint();
+            return;
+          }
+
+          if (hit.kind === 'wall-endpoint') {
+            pushHistory();
+            state.dragSession = {
+              mode: 'move-wall-endpoint',
+              wallId: hit.id,
+              endpoint: hit.endpoint
+            };
+            canvas.setPointerCapture(e.pointerId);
+            return;
+          }
+
+          if (hit.kind === 'rotate-knob') {
+            const item = proj.items.find((i) => i.id === hit.id);
+            if (item && !item.locked) {
+              pushHistory();
+              state.dragSession = { mode: 'rotate', id: item.id };
+              canvas.setPointerCapture(e.pointerId);
+            }
+            return;
+          }
+
+          state.selectedTarget = { kind: hit.kind, id: hit.id };
+          renderInspector();
+          renderBlueprint();
+
+          if (hit.kind === 'item') {
+            const item = proj.items.find((i) => i.id === hit.id);
+            if (item && !item.locked) {
+              pushHistory();
+              state.dragSession = {
+                mode: 'move-item',
+                id: item.id,
+                offsetX: world.x - item.x,
+                offsetY: world.y - item.y
+              };
+              canvas.setPointerCapture(e.pointerId);
+            }
+          } else if (hit.kind === 'opening') {
+            const op = proj.openings.find((o) => o.id === hit.id);
+            if (op) {
+              pushHistory();
+              state.dragSession = { mode: 'move-opening', id: op.id };
+              canvas.setPointerCapture(e.pointerId);
+            }
+          } else if (hit.kind === 'wall') {
+            const wall = proj.walls.find((w) => w.id === hit.id);
+            if (wall) {
+              pushHistory();
+              state.dragSession = {
+                mode: 'move-wall',
+                id: wall.id,
+                lastX: snapVal(world.x),
+                lastY: snapVal(world.y)
+              };
+              canvas.setPointerCapture(e.pointerId);
+            }
+          }
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+          const rect = canvas.getBoundingClientRect();
+          const sx = e.clientX - rect.left;
+          const sy = e.clientY - rect.top;
+          const world = screenToWorld(sx, sy);
+          state.cursorWorld = world;
+
+          document.getElementById('cursor-x').textContent = formatLength(snapVal(world.x));
+          document.getElementById('cursor-y').textContent = formatLength(snapVal(world.y));
+
+          const proj = getActiveProject();
+          if (!proj) return;
+
+          if (state.dragSession) {
+            const mode = state.dragSession.mode;
+
+            if (mode === 'pan') {
+              state.camera.panX = state.dragSession.origPanX + (sx - state.dragSession.startScreenX);
+              state.camera.panY = state.dragSession.origPanY + (sy - state.dragSession.startScreenY);
+              renderBlueprint();
+              return;
+            }
+
+            if (mode === 'room-box' || (state.tool === 'wall' && state.wallDraftStart)) {
+              renderBlueprint();
+              return;
+            }
+
+            if (mode === 'move-wall-endpoint') {
+              const wall = proj.walls.find((w) => w.id === state.dragSession.wallId);
+              if (wall) {
+                const pt = snapPointWithCorners(world.x, world.y, proj, 16);
+                if (state.dragSession.endpoint === 'start') {
+                  wall.x1 = pt.x;
+                  wall.y1 = pt.y;
+                } else {
+                  wall.x2 = pt.x;
+                  wall.y2 = pt.y;
+                }
+                renderInspector();
+                renderErgonomicsSummary();
+                renderBlueprint();
+              }
+              return;
+            }
+
+            if (mode === 'move-wall') {
+              const wall = proj.walls.find((w) => w.id === state.dragSession.id);
+              if (wall) {
+                const sxNow = snapVal(world.x);
+                const syNow = snapVal(world.y);
+                const dx = sxNow - state.dragSession.lastX;
+                const dy = syNow - state.dragSession.lastY;
+                if (dx !== 0 || dy !== 0) {
+                  wall.x1 += dx;
+                  wall.y1 += dy;
+                  wall.x2 += dx;
+                  wall.y2 += dy;
+                  state.dragSession.lastX = sxNow;
+                  state.dragSession.lastY = syNow;
+                  renderInspector();
+                  renderErgonomicsSummary();
+                  renderBlueprint();
+                }
+              }
+              return;
+            }
+
+            if (mode === 'move-item') {
+              const item = proj.items.find((i) => i.id === state.dragSession.id);
+              if (item) {
+                item.x = snapVal(world.x - state.dragSession.offsetX);
+                item.y = snapVal(world.y - state.dragSession.offsetY);
+                renderErgonomicsSummary();
+                renderBlueprint();
+              }
+              return;
+            }
+
+            if (mode === 'rotate') {
+              const item = proj.items.find((i) => i.id === state.dragSession.id);
+              if (item) {
+                const rawDeg = (Math.atan2(world.x - item.x, -(world.y - item.y)) * 180) / Math.PI;
+                const snappedDeg = Math.round(rawDeg / 15) * 15;
+                item.rotation = ((snappedDeg % 360) + 360) % 360;
+                renderInspector();
+                renderErgonomicsSummary();
+                renderBlueprint();
+              }
+              return;
+            }
+
+            if (mode === 'move-opening') {
+              const op = proj.openings.find((o) => o.id === state.dragSession.id);
+              if (op) {
+                const hostWall = proj.walls.find((w) => w.id === op.wallId);
+                if (hostWall) {
+                  const p = projectPointOntoWall(world.x, world.y, hostWall);
+                  op.t = p.t;
+                } else {
+                  op.x = snapVal(world.x);
+                  op.y = snapVal(world.y);
+                }
+                renderBlueprint();
+              }
+              return;
+            }
+          }
+
+          if (state.tool === 'door' || state.tool === 'window') {
+            state.hoveredWallSnap = findNearestWallSnap(world.x, world.y, proj, 36);
+            renderBlueprint();
+          } else if (state.tool === 'wall' && state.wallDraftStart) {
+            renderBlueprint();
+          }
+        });
+
+        canvas.addEventListener('pointerup', () => {
+          const proj = getActiveProject();
+          if (state.dragSession?.mode === 'room-box' && state.roomDraftStart && proj) {
+            const x1 = state.roomDraftStart.x;
+            const y1 = state.roomDraftStart.y;
+            const x2 = snapVal(state.cursorWorld.x);
+            const y2 = snapVal(state.cursorWorld.y);
+            const left = Math.min(x1, x2);
+            const right = Math.max(x1, x2);
+            const top = Math.min(y1, y2);
+            const bottom = Math.max(y1, y2);
+
+            if (right - left >= 50 && bottom - top >= 50) {
+              pushHistory();
+              const thick = Number(document.getElementById('wall-thickness-select').value) || 20;
+              const ts = Date.now();
+              const roomWalls = [
+                { id: `w-${ts}-1`, x1: left,  y1: top,    x2: right, y2: top,    thickness: thick },
+                { id: `w-${ts}-2`, x1: right, y1: top,    x2: right, y2: bottom, thickness: thick },
+                { id: `w-${ts}-3`, x1: right, y1: bottom, x2: left,  y2: bottom, thickness: thick },
+                { id: `w-${ts}-4`, x1: left,  y1: bottom, x2: left,  y2: top,    thickness: thick }
+              ];
+              proj.walls.push(...roomWalls);
+              state.selectedTarget = { kind: 'wall', id: roomWalls[0].id };
+              setActiveTool('select');
+              saveProjects();
+              refreshAllUI();
+              showToast(`Created ${formatLength(right - left)} × ${formatLength(bottom - top)} room`);
+            }
+            state.roomDraftStart = null;
+            state.dragSession = null;
+            renderBlueprint();
+            return;
+          }
+
+          if (state.dragSession) {
+            state.dragSession = null;
+            saveProjects();
+          }
+        });
+
+        // Drag-and-Drop from Furniture Catalog onto Canvas
+        const wrapper = document.getElementById('canvas-wrapper');
+        wrapper.addEventListener('dragover', (e) => e.preventDefault());
+        wrapper.addEventListener('drop', (e) => {
+          e.preventDefault();
+          const blockType = e.dataTransfer?.getData('text/plain');
+          if (!blockType) return;
+          const rect = canvas.getBoundingClientRect();
+          const world = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+          placeCatalogItem(blockType, snapVal(world.x), snapVal(world.y));
+        });
+      }
+
+      // =========================================================================
+      // 7. FURNITURE CATALOG & PLACEMENT
+      // =========================================================================
+      function renderCatalog() {
+        const catBar = document.getElementById('catalog-categories');
+        catBar.innerHTML = CATEGORIES.map((cat) => {
+          const active = state.catalogCategory === cat;
+          return `<button type="button" data-cat="${cat}"
+            class="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${
+              active
+                ? 'bg-ink text-alabaster border-ink'
+                : 'bg-surface border-stone text-slateMuted hover:border-ink hover:text-ink'
+            }">${cat}</button>`;
+        }).join('');
+
+        catBar.querySelectorAll('button').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.catalogCategory = btn.dataset.cat;
+            renderCatalog();
+          });
+        });
+
+        const q = state.catalogSearch.trim().toLowerCase();
+        const filtered = CATALOG_ITEMS.filter((item) => {
+          const catOk = state.catalogCategory === 'All' || item.category === state.catalogCategory;
+          if (!catOk) return false;
+          if (!q) return true;
+          return item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q);
+        });
+
+        document.getElementById('catalog-count-badge').textContent = `${filtered.length} blocks`;
+
+        const grid = document.getElementById('catalog-grid');
+        grid.innerHTML = '';
+
+        filtered.forEach((item) => {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.draggable = true;
+          card.className = 'text-left p-2.5 rounded-xl bg-alabaster hover:bg-stoneLight border border-stone hover:border-ink transition flex flex-col justify-between gap-1.5 group';
+
+          card.innerHTML = `
+            <div class="w-full h-12 rounded-lg bg-surface border border-stone/80 flex items-center justify-center overflow-hidden">
+              <div class="border border-ink/70 rounded-2xs transition-transform group-hover:scale-105"
+                style="width: ${Math.max(18, Math.min(76, item.w * 0.28))}px; height: ${Math.max(12, Math.min(36, item.d * 0.28))}px; background:${item.fill};">
+              </div>
+            </div>
+            <div>
+              <div class="font-semibold text-xs text-ink leading-tight truncate">${escapeHtml(item.name)}</div>
+              <div class="font-mono text-[10px] text-slateMuted mt-0.5 tabular-nums">
+                ${formatLength(item.w)} &times; ${formatLength(item.d)}
+              </div>
+            </div>
+          `;
+
+          card.addEventListener('dragstart', (e) => {
+            e.dataTransfer?.setData('text/plain', item.type);
+          });
+
+          card.addEventListener('click', () => {
+            const proj = getActiveProject();
+            const center = getBlueprintCenterWorld(proj);
+            placeCatalogItem(item.type, snapVal(center.x), snapVal(center.y));
+          });
+
+          grid.appendChild(card);
+        });
+      }
+
+      function getBlueprintCenterWorld(proj) {
+        if (!proj || proj.walls.length === 0) return { x: 250, y: 200 };
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        proj.walls.forEach((w) => {
+          minX = Math.min(minX, w.x1, w.x2);
+          minY = Math.min(minY, w.y1, w.y2);
+          maxX = Math.max(maxX, w.x1, w.x2);
+          maxY = Math.max(maxY, w.y1, w.y2);
+        });
+        return { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+      }
+
+      function placeCatalogItem(type, x, y) {
+        const template = CATALOG_ITEMS.find((c) => c.type === type);
+        const proj = getActiveProject();
+        if (!template || !proj) return;
+
+        pushHistory();
+        const newItem = {
+          id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          type: template.type,
+          name: template.name,
+          category: template.category,
+          x,
+          y,
+          w: template.w,
+          d: template.d,
+          rotation: 0,
+          cost: template.cost,
+          locked: false,
+          isRug: Boolean(template.isRug)
+        };
+
+        proj.items.push(newItem);
+        state.selectedTarget = { kind: 'item', id: newItem.id };
+        setActiveTool('select');
+        saveProjects();
+        refreshAllUI();
+        showToast(`Placed ${newItem.name}`);
+      }
+
+      // =========================================================================
+      // 8. RIGHT INSPECTOR & ERGONOMICS SUMMARY RENDERING
+      // =========================================================================
+      function renderInspector() {
+        const proj = getActiveProject();
+        const body = document.getElementById('selection-inspector-body');
+        const badge = document.getElementById('selection-type-badge');
+
+        if (!proj || !state.selectedTarget) {
+          badge.textContent = 'NONE';
+          body.innerHTML = `
+            <div class="p-4 rounded-xl bg-alabaster border border-dashed border-stone text-center">
+              <p class="text-xs font-semibold text-ink">No Element Selected</p>
+              <p class="text-[11px] text-slateMuted mt-1">
+                Select any wall, door, window, or furniture item to resize, rotate, flip, or delete.
+              </p>
+            </div>
+          `;
+          return;
+        }
+
+        const { kind, id } = state.selectedTarget;
+
+        // 1. Furniture Block Inspector
+        if (kind === 'item') {
+          const item = proj.items.find((i) => i.id === id);
+          if (!item) return;
+          badge.textContent = item.category.toUpperCase();
+
+          body.innerHTML = `
+            <div class="flex flex-col gap-3">
+              <div>
+                <label for="insp-item-name" class="block font-mono text-[10px] font-semibold uppercase text-slateMuted mb-1">Label</label>
+                <input id="insp-item-name" type="text" maxlength="32" value="${escapeHtml(item.name)}"
+                  class="w-full bg-alabaster border border-stone focus:bg-surface focus:border-ink focus:outline-none rounded-lg px-2.5 py-1.5 text-xs font-semibold text-ink" />
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label for="insp-item-w" class="block font-mono text-[10px] font-semibold uppercase text-slateMuted mb-1">Width (cm)</label>
+                  <input id="insp-item-w" type="number" min="20" max="600" step="5" value="${item.w}" ${item.locked ? 'disabled' : ''}
+                    class="w-full bg-alabaster border border-stone rounded-lg px-2.5 py-1.5 font-mono text-xs font-semibold tabular-nums disabled:opacity-50" />
+                </div>
+                <div>
+                  <label for="insp-item-d" class="block font-mono text-[10px] font-semibold uppercase text-slateMuted mb-1">Depth (cm)</label>
+                  <input id="insp-item-d" type="number" min="20" max="600" step="5" value="${item.d}" ${item.locked ? 'disabled' : ''}
+                    class="w-full bg-alabaster border border-stone rounded-lg px-2.5 py-1.5 font-mono text-xs font-semibold tabular-nums disabled:opacity-50" />
+                </div>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label for="insp-item-rot" class="font-mono text-[10px] font-semibold uppercase text-slateMuted">Rotation</label>
+                  <span class="font-mono text-xs font-bold text-ink tabular-nums">${item.rotation || 0}&deg;</span>
+                </div>
+                <input id="insp-item-rot" type="range" min="0" max="345" step="15" value="${item.rotation || 0}" ${item.locked ? 'disabled' : ''}
+                  class="w-full accent-ink cursor-pointer" />
+                <div class="grid grid-cols-3 gap-1.5 mt-1.5">
+                  <button type="button" data-rot-delta="-45" ${item.locked ? 'disabled' : ''} class="tool-btn py-1 rounded-lg font-mono text-[11px] font-semibold">-45&deg;</button>
+                  <button type="button" data-rot-delta="45" ${item.locked ? 'disabled' : ''} class="tool-btn py-1 rounded-lg font-mono text-[11px] font-semibold">+45&deg;</button>
+                  <button type="button" data-rot-delta="90" ${item.locked ? 'disabled' : ''} class="tool-btn py-1 rounded-lg font-mono text-[11px] font-semibold">+90&deg;</button>
+                </div>
+              </div>
+
+              <div>
+                <label for="insp-item-cost" class="block font-mono text-[10px] font-semibold uppercase text-slateMuted mb-1">Unit Cost ($)</label>
+                <input id="insp-item-cost" type="number" min="0" max="100000" step="10" value="${item.cost || 0}"
+                  class="w-full bg-alabaster border border-stone rounded-lg px-2.5 py-1.5 font-mono text-xs font-semibold tabular-nums" />
+              </div>
+
+              <div class="grid grid-cols-3 gap-1.5 pt-2 border-t border-stone">
+                <button type="button" id="btn-item-duplicate" class="tool-btn py-1.5 rounded-xl font-mono text-[11px] font-semibold">
+                  Duplicate
+                </button>
+                <button type="button" id="btn-item-lock" class="tool-btn py-1.5 rounded-xl font-mono text-[11px] font-semibold ${item.locked ? 'active' : ''}">
+                  ${item.locked ? '🔒 Locked' : '🔓 Lock'}
+                </button>
+                <button type="button" id="btn-delete-selected" class="py-1.5 rounded-xl bg-terracottaTint hover:bg-terracotta text-terracotta hover:text-white border border-terracotta/30 font-mono text-[11px] font-semibold transition">
+                  Delete
+                </button>
+              </div>
+            </div>
+          `;
+
+          document.getElementById('insp-item-name').addEventListener('change', (e) => {
+            pushHistory();
+            item.name = e.target.value.trim() || item.name;
+            saveProjects();
+            renderBlueprint();
+          });
+
+          document.getElementById('insp-item-w').addEventListener('change', (e) => {
+            pushHistory();
+            item.w = Math.max(20, Math.min(600, Number(e.target.value) || item.w));
+            saveProjects();
+            refreshAllUI();
+          });
+
+          document.getElementById('insp-item-d').addEventListener('change', (e) => {
+            pushHistory();
+            item.d = Math.max(20, Math.min(600, Number(e.target.value) || item.d));
+            saveProjects();
+            refreshAllUI();
+          });
+
+          document.getElementById('insp-item-rot').addEventListener('input', (e) => {
+            item.rotation = Number(e.target.value) || 0;
+            renderErgonomicsSummary();
+            renderBlueprint();
+          });
+          document.getElementById('insp-item-rot').addEventListener('change', () => saveProjects());
+
+          body.querySelectorAll('[data-rot-delta]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              pushHistory();
+              const delta = Number(btn.dataset.rotDelta);
+              item.rotation = (((item.rotation || 0) + delta) % 360 + 360) % 360;
+              saveProjects();
+              refreshAllUI();
+            });
+          });
+
+          document.getElementById('insp-item-cost').addEventListener('change', (e) => {
+            pushHistory();
+            item.cost = Math.max(0, Number(e.target.value) || 0);
+            saveProjects();
+            renderErgonomicsSummary();
+          });
+
+          document.getElementById('btn-item-duplicate').addEventListener('click', () => {
+            pushHistory();
+            const copy = {
+              ...item,
+              id: `item-${Date.now()}`,
+              x: item.x + 40,
+              y: item.y + 40,
+              locked: false
+            };
+            proj.items.push(copy);
+            state.selectedTarget = { kind: 'item', id: copy.id };
+            saveProjects();
+            refreshAllUI();
+            showToast(`Duplicated ${item.name}`);
+          });
+
+          document.getElementById('btn-item-lock').addEventListener('click', () => {
+            item.locked = !item.locked;
+            saveProjects();
+            renderInspector();
+            showToast(item.locked ? 'Position locked' : 'Position unlocked');
+          });
+
+          document.getElementById('btn-delete-selected').addEventListener('click', deleteSelectedTarget);
+          return;
+        }
+
+        // 2. Wall Segment Inspector (with Exact Length, Thickness & Delete)
+        if (kind === 'wall') {
+          const wall = proj.walls.find((w) => w.id === id);
+          if (!wall) return;
+          badge.textContent = 'WALL';
+          const currentLenCm = Math.max(10, Math.round(Math.hypot(wall.x2 - wall.x1, wall.y2 - wall.y1)));
+
+          body.innerHTML = `
+            <div class="flex flex-col gap-3">
+              <div>
+                <label for="insp-wall-len" class="block font-mono text-[10px] font-semibold uppercase text-slateMuted mb-1">
+                  Exact Wall Length (cm)
+                </label>
+                <input id="insp-wall-len" type="number" min="20" max="3000" step="10" value="${currentLenCm}"
+                  class="w-full bg-alabaster border border-stone focus:bg-surface focus:border-ink focus:outline-none rounded-lg px-2.5 py-1.5 font-mono text-xs font-semibold tabular-nums" />
+              </div>
+
+              <div>
+                <label for="insp-wall-thick" class="block font-mono text-[10px] font-semibold uppercase text-slateMuted mb-1">
+                  Wall Thickness (10cm–40cm)
+                </label>
+                <select id="insp-wall-thick" class="w-full bg-alabaster border border-stone rounded-lg px-2.5 py-1.5 font-mono text-xs font-semibold">
+                  <option value="10" ${wall.thickness === 10 ? 'selected' : ''}>10 cm (Light Partition)</option>
+                  <option value="15" ${wall.thickness === 15 ? 'selected' : ''}>15 cm (Interior Stud)</option>
+                  <option value="20" ${wall.thickness === 20 ? 'selected' : ''}>20 cm (Standard Wall)</option>
+                  <option value="25" ${wall.thickness === 25 ? 'selected' : ''}>25 cm (Exterior Masonry)</option>
+                  <option value="30" ${wall.thickness === 30 ? 'selected' : ''}>30 cm (Structural Core)</option>
+                  <option value="40" ${wall.thickness === 40 ? 'selected' : ''}>40 cm (Retaining Wall)</option>
+                </select>
+              </div>
+
+              <p class="text-[11px] text-slateMuted">
+                Tip: Drag the circular <strong>S</strong> or <strong>E</strong> handles on the canvas to reshape corners.
+              </p>
+
+              <button type="button" id="btn-delete-selected" class="w-full py-2 rounded-xl bg-terracottaTint hover:bg-terracotta text-terracotta hover:text-white border border-terracotta/30 font-mono text-xs font-semibold transition">
+                Delete Wall &amp; Hosted Openings
+              </button>
+            </div>
+          `;
+
+          document.getElementById('insp-wall-len').addEventListener('change', (e) => {
+            const newLen = Math.max(20, Math.min(3000, Number(e.target.value) || currentLenCm));
+            pushHistory();
+            const angle = Math.atan2(wall.y2 - wall.y1, wall.x2 - wall.x1);
+            wall.x2 = snapVal(wall.x1 + Math.cos(angle) * newLen);
+            wall.y2 = snapVal(wall.y1 + Math.sin(angle) * newLen);
+            saveProjects();
+            refreshAllUI();
+          });
+
+          document.getElementById('insp-wall-thick').addEventListener('change', (e) => {
+            pushHistory();
+            wall.thickness = Math.max(10, Math.min(40, Number(e.target.value) || 20));
+            saveProjects();
+            renderBlueprint();
+          });
+
+          document.getElementById('btn-delete-selected').addEventListener('click', deleteSelectedTarget);
+          return;
+        }
+
+        // 3. Door / Window Opening Inspector (with Flip Swing / Side [F])
+        if (kind === 'opening') {
+          const op = proj.openings.find((o) => o.id === id);
+          if (!op) return;
+          badge.textContent = op.kind.toUpperCase();
+
+          body.innerHTML = `
+            <div class="flex flex-col gap-3">
+              <div>
+                <label for="insp-op-width" class="block font-mono text-[10px] font-semibold uppercase text-slateMuted mb-1">Opening Width (cm)</label>
+                <input id="insp-op-width" type="number" min="50" max="400" step="10" value="${op.width || 90}"
+                  class="w-full bg-alabaster border border-stone rounded-lg px-2.5 py-1.5 font-mono text-xs font-semibold tabular-nums" />
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" id="btn-op-flip-swing" class="tool-btn py-1.5 rounded-xl font-mono text-[11px] font-semibold">
+                  Flip Swing [F]
+                </button>
+                <button type="button" id="btn-op-flip-side" class="tool-btn py-1.5 rounded-xl font-mono text-[11px] font-semibold">
+                  Flip Side
+                </button>
+              </div>
+
+              <p class="text-[11px] text-slateMuted">
+                Drag along the host wall to reposition.
+              </p>
+
+              <button type="button" id="btn-delete-selected" class="w-full py-2 rounded-xl bg-terracottaTint hover:bg-terracotta text-terracotta hover:text-white border border-terracotta/30 font-mono text-xs font-semibold transition">
+                Delete ${op.kind === 'door' ? 'Door' : 'Window'}
+              </button>
+            </div>
+          `;
+
+          document.getElementById('insp-op-width').addEventListener('change', (e) => {
+            pushHistory();
+            op.width = Math.max(50, Math.min(400, Number(e.target.value) || op.width));
+            saveProjects();
+            renderBlueprint();
+          });
+
+          document.getElementById('btn-op-flip-swing').addEventListener('click', flipSelectedOpeningSwing);
+          document.getElementById('btn-op-flip-side').addEventListener('click', () => {
+            pushHistory();
+            op.side = (op.side || 1) * -1;
+            saveProjects();
+            renderBlueprint();
+          });
+
+          document.getElementById('btn-delete-selected').addEventListener('click', deleteSelectedTarget);
+        }
+      }
+
+      function flipSelectedOpeningSwing() {
+        const proj = getActiveProject();
+        if (!proj || !state.selectedTarget || state.selectedTarget.kind !== 'opening') return;
+        const op = proj.openings.find((o) => o.id === state.selectedTarget.id);
+        if (!op) return;
+        pushHistory();
+        op.swing = (op.swing || 1) * -1;
+        saveProjects();
+        renderBlueprint();
+        showToast('Flipped opening swing');
+      }
+
+      function deleteSelectedTarget() {
+        const proj = getActiveProject();
+        if (!proj || !state.selectedTarget) return;
+        const { kind, id } = state.selectedTarget;
+
+        pushHistory();
+        removeTargetElement(proj, kind, id);
+        state.selectedTarget = null;
+        saveProjects();
+        refreshAllUI();
+        showToast(`Deleted ${kind}`);
+      }
+
+      function renderErgonomicsSummary() {
+        const proj = getActiveProject();
+        if (!proj) return;
+
+        const ergo = analyzeSpatialErgonomics(proj);
+
+        document.getElementById('stat-room-area').textContent = formatArea(ergo.roomAreaSqM);
+        document.getElementById('stat-room-perim').textContent = ergo.isClosedCycle
+          ? `Closed cycle • ${formatLength(ergo.perimeterM * 100)}`
+          : `Envelope • ${formatLength(ergo.perimeterM * 100)}`;
+        document.getElementById('stat-open-ratio').textContent = `${ergo.openRatioPct}%`;
+        document.getElementById('stat-footprint').textContent = `${formatArea(ergo.totalFurnitureSqM)} furnished`;
+        document.getElementById('stat-pinch-count').textContent = `${ergo.pinchZones.length} alert${ergo.pinchZones.length === 1 ? '' : 's'}`;
+        document.getElementById('stat-budget').textContent = `$${ergo.totalBudget.toLocaleString('en-US')}`;
+        document.getElementById('stat-item-count').textContent = `${proj.items.length} item${proj.items.length === 1 ? '' : 's'} placed`;
+
+        const scoreBadge = document.getElementById('ergo-score-badge');
+        const alertsList = document.getElementById('ergonomics-alerts-list');
+
+        if (ergo.pinchZones.length === 0) {
+          scoreBadge.textContent = 'OPTIMAL FLOW';
+          scoreBadge.className = 'px-2 py-0.5 rounded-full bg-sageTint text-sage border border-sage/25 font-mono text-[10px] font-bold';
+          alertsList.innerHTML = `
+            <div class="p-2.5 rounded-xl bg-sageTint/70 border border-sage/25 text-xs text-sage">
+              ✓ No tight furniture pinch points (&lt; 60cm) detected.
+            </div>
+          `;
+        } else {
+          scoreBadge.textContent = `${ergo.pinchZones.length} TIGHT GAP${ergo.pinchZones.length === 1 ? '' : 'S'}`;
+          scoreBadge.className = 'px-2 py-0.5 rounded-full bg-terracottaTint text-terracotta border border-terracotta/25 font-mono text-[10px] font-bold';
+          alertsList.innerHTML = ergo.pinchZones.map((pz) => `
+            <div class="p-2 rounded-xl bg-terracottaTint border border-terracotta/30 text-[11px] text-ink flex items-center justify-between gap-2">
+              <span class="truncate"><strong>${escapeHtml(pz.nameA)}</strong> &harr; <strong>${escapeHtml(pz.nameB)}</strong></span>
+              <span class="font-mono font-bold text-terracotta shrink-0">${formatLength(pz.gapCm)}</span>
+            </div>
+          `).join('');
+        }
+      }
+
+      // =========================================================================
+      // 9. TOOLBAR, PROJECT SWITCHER, KEYBOARD SHORTCUTS & EXPORTS
+      // =========================================================================
+      function setActiveTool(toolName) {
+        state.tool = toolName;
+        state.roomDraftStart = null;
+        state.wallDraftStart = null;
+        state.hoveredWallSnap = null;
+
+        document.querySelectorAll('[data-tool]').forEach((btn) => {
+          btn.classList.remove('active', 'erase-active');
+          if (btn.dataset.tool === toolName) {
+            btn.classList.add(toolName === 'erase' ? 'erase-active' : 'active');
+          }
+        });
+
+        const thickWrap = document.getElementById('wall-thickness-control');
+        if (toolName === 'wall' || toolName === 'room') {
+          thickWrap.classList.remove('hidden');
+          thickWrap.classList.add('flex');
+        } else {
+          thickWrap.classList.add('hidden');
+          thickWrap.classList.remove('flex');
+        }
+
+        const hints = {
+          select: 'Click element to select • Drag wall S/E handles to reshape • R rotate • Del delete',
+          room: 'Click & drag on canvas to draw a 4-wall room with live dimensions',
+          wall: 'Click start point, then click end point (Shift = free angle, Right-click/Esc = stop chain)',
+          door: 'Hover any wall to preview, then click to embed a 90cm swing door',
+          window: 'Hover any wall to preview, then click to embed a 140cm window',
+          erase: 'Click any wall, door, window, or furniture block to delete it immediately',
+          pan: 'Drag canvas to pan viewport • Use + / - or FIT to reframe blueprint'
+        };
+        document.getElementById('tool-hint-pill').textContent = hints[toolName] || hints.select;
+        renderBlueprint();
+      }
+
+      function renderProjectDropdown() {
+        const sel = document.getElementById('project-select');
+        sel.innerHTML = state.projects.map((p) =>
+          `<option value="${p.id}" ${p.id === state.activeProjectId ? 'selected' : ''}>${escapeHtml(p.name)}</option>`
+        ).join('');
+      }
+
+      function fitBlueprintToViewport() {
+        const proj = getActiveProject();
+        if (!proj) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const viewW = canvas.width / dpr;
+        const viewH = canvas.height / dpr;
+
+        if (proj.walls.length === 0) {
+          state.camera = { zoom: 1.0, panX: 70, panY: 55 };
+          document.getElementById('zoom-readout').textContent = '100%';
+          renderBlueprint();
+          return;
+        }
+
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        proj.walls.forEach((w) => {
+          minX = Math.min(minX, w.x1, w.x2);
+          minY = Math.min(minY, w.y1, w.y2);
+          maxX = Math.max(maxX, w.x1, w.x2);
+          maxY = Math.max(maxY, w.y1, w.y2);
+        });
+
+        const bw = Math.max(100, maxX - minX);
+        const bd = Math.max(100, maxY - minY);
+        const padPx = 64;
+        const zoomX = (viewW - padPx * 2) / (bw * BASE_PX_PER_CM);
+        const zoomY = (viewH - padPx * 2) / (bd * BASE_PX_PER_CM);
+        state.camera.zoom = Math.max(0.4, Math.min(1.6, Number(Math.min(zoomX, zoomY).toFixed(2))));
+
+        const scale = BASE_PX_PER_CM * state.camera.zoom;
+        state.camera.panX = Math.round((viewW - bw * scale) / 2 - minX * scale);
+        state.camera.panY = Math.round((viewH - bd * scale) / 2 - minY * scale);
+
+        document.getElementById('zoom-readout').textContent = `${Math.round(state.camera.zoom * 100)}%`;
+        renderBlueprint();
+      }
+
+      function refreshAllUI() {
+        renderProjectDropdown();
+        renderCatalog();
+        renderInspector();
+        renderErgonomicsSummary();
+        renderBlueprint();
+      }
+
+      function bindGlobalEvents() {
+        document.getElementById('project-select').addEventListener('change', (e) => {
+          state.activeProjectId = e.target.value;
+          state.selectedTarget = null;
+          state.undoStack = [];
+          state.redoStack = [];
+          syncHistoryButtons();
+          saveProjects();
+          refreshAllUI();
+          fitBlueprintToViewport();
+        });
+
+        const presetModal = document.getElementById('preset-modal');
+        const closePresetModal = () => {
+          presetModal.classList.add('hidden');
+          presetModal.classList.remove('flex');
+        };
+
+        document.getElementById('btn-new-project').addEventListener('click', () => {
+          document.getElementById('new-project-name-input').value = '';
+          presetModal.classList.remove('hidden');
+          presetModal.classList.add('flex');
+        });
+        document.getElementById('btn-close-preset-modal').addEventListener('click', closePresetModal);
+        document.getElementById('btn-cancel-preset-modal').addEventListener('click', closePresetModal);
+
+        document.querySelectorAll('.preset-choice-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.selectedPresetKey = btn.dataset.presetKey;
+            document.querySelectorAll('.preset-choice-btn').forEach((b) => {
+              const active = b === btn;
+              b.className = active
+                ? 'preset-choice-btn text-left p-3.5 rounded-xl border-2 border-ink bg-alabaster transition'
+                : 'preset-choice-btn text-left p-3.5 rounded-xl border border-stone bg-surface hover:border-ink transition';
+            });
+          });
+        });
+
+        document.getElementById('btn-confirm-create-preset').addEventListener('click', () => {
+          const customTitle = document.getElementById('new-project-name-input').value.trim();
+          const newProj = buildPresetProject(state.selectedPresetKey, customTitle);
+          state.projects.unshift(newProj);
+          state.activeProjectId = newProj.id;
+          state.selectedTarget = null;
+          state.undoStack = [];
+          state.redoStack = [];
+          syncHistoryButtons();
+          saveProjects();
+          closePresetModal();
+          refreshAllUI();
+          fitBlueprintToViewport();
+          showToast(`Created "${newProj.name}"`);
+        });
+
+        const renameModal = document.getElementById('rename-modal');
+        const closeRenameModal = () => {
+          renameModal.classList.add('hidden');
+          renameModal.classList.remove('flex');
+        };
+        document.getElementById('btn-rename-project').addEventListener('click', () => {
+          const proj = getActiveProject();
+          document.getElementById('rename-input').value = proj.name;
+          renameModal.classList.remove('hidden');
+          renameModal.classList.add('flex');
+        });
+        document.getElementById('btn-cancel-rename').addEventListener('click', closeRenameModal);
+        document.getElementById('rename-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const val = document.getElementById('rename-input').value.trim();
+          if (val) {
+            getActiveProject().name = val;
+            saveProjects();
+            renderProjectDropdown();
+            showToast('Renamed project');
+          }
+          closeRenameModal();
+        });
+
+        document.getElementById('btn-delete-project').addEventListener('click', () => {
+          if (state.projects.length <= 1) {
+            showToast('At least one project must remain');
+            return;
+          }
+          const removed = getActiveProject();
+          state.projects = state.projects.filter((p) => p.id !== removed.id);
+          state.activeProjectId = state.projects[0].id;
+          state.selectedTarget = null;
+          saveProjects();
+          refreshAllUI();
+          fitBlueprintToViewport();
+          showToast(`Deleted "${removed.name}"`);
+        });
+
+        document.getElementById('btn-undo').addEventListener('click', undo);
+        document.getElementById('btn-redo').addEventListener('click', redo);
+
+        document.querySelectorAll('.snap-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.snapCm = Number(btn.dataset.snap) || 10;
+            document.querySelectorAll('.snap-btn').forEach((b) => {
+              const active = b === btn;
+              b.className = active
+                ? 'snap-btn px-2 py-0.5 rounded-lg font-mono text-xs font-semibold bg-ink text-alabaster'
+                : 'snap-btn px-2 py-0.5 rounded-lg font-mono text-xs font-semibold text-slateMuted hover:text-ink';
+            });
+            showToast(`Grid snap set to ${state.snapCm} cm`);
+          });
+        });
+
+        const btnMetric = document.getElementById('btn-unit-metric');
+        const btnImp = document.getElementById('btn-unit-imperial');
+        btnMetric.addEventListener('click', () => {
+          state.unitSystem = 'metric';
+          btnMetric.className = 'px-2.5 py-1 rounded-lg bg-surface text-ink font-semibold shadow-2xs';
+          btnImp.className = 'px-2.5 py-1 rounded-lg text-slateMuted hover:text-ink font-medium';
+          refreshAllUI();
+        });
+        btnImp.addEventListener('click', () => {
+          state.unitSystem = 'imperial';
+          btnImp.className = 'px-2.5 py-1 rounded-lg bg-surface text-ink font-semibold shadow-2xs';
+          btnMetric.className = 'px-2.5 py-1 rounded-lg text-slateMuted hover:text-ink font-medium';
+          refreshAllUI();
+        });
+
+        document.getElementById('btn-toggle-clearance').addEventListener('click', () => {
+          state.showClearanceZones = !state.showClearanceZones;
+          document.getElementById('clearance-status-label').textContent = state.showClearanceZones ? 'ON' : 'OFF';
+          renderBlueprint();
+        });
+
+        document.querySelectorAll('[data-tool]').forEach((btn) => {
+          btn.addEventListener('click', () => setActiveTool(btn.dataset.tool));
+        });
+
+        document.getElementById('btn-zoom-in').addEventListener('click', () => {
+          state.camera.zoom = Math.min(2.2, Number((state.camera.zoom + 0.15).toFixed(2)));
+          document.getElementById('zoom-readout').textContent = `${Math.round(state.camera.zoom * 100)}%`;
+          renderBlueprint();
+        });
+        document.getElementById('btn-zoom-out').addEventListener('click', () => {
+          state.camera.zoom = Math.max(0.4, Number((state.camera.zoom - 0.15).toFixed(2)));
+          document.getElementById('zoom-readout').textContent = `${Math.round(state.camera.zoom * 100)}%`;
+          renderBlueprint();
+        });
+        document.getElementById('btn-zoom-fit').addEventListener('click', fitBlueprintToViewport);
+
+        document.getElementById('catalog-search').addEventListener('input', (e) => {
+          state.catalogSearch = e.target.value;
+          renderCatalog();
+        });
+
+        document.getElementById('btn-export-png').addEventListener('click', () => {
+          const prevSel = state.selectedTarget;
+          state.selectedTarget = null;
+          renderBlueprint();
+
+          const dataUrl = canvas.toDataURL('image/png');
+          const a = document.createElement('a');
+          a.href = dataUrl;
+          const slug = getActiveProject().name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'ateliergrid-plan';
+          a.download = `${slug}.png`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+
+          state.selectedTarget = prevSel;
+          renderBlueprint();
+          showToast('Exported PNG floor plan');
+        });
+
+        document.getElementById('btn-export-json').addEventListener('click', () => {
+          const proj = getActiveProject();
+          const blob = new Blob([JSON.stringify(proj, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${proj.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'ateliergrid'}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 3000);
+          showToast('Exported JSON blueprint');
+        });
+
+        document.getElementById('input-import-json').addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(String(reader.result || '{}'));
+              if (!parsed || !Array.isArray(parsed.walls) || !Array.isArray(parsed.items)) {
+                throw new Error('Invalid JSON');
+              }
+              parsed.id = `imported-${Date.now()}`;
+              parsed.name = parsed.name || 'Imported Blueprint';
+              parsed.openings = Array.isArray(parsed.openings) ? parsed.openings : [];
+              state.projects.unshift(parsed);
+              state.activeProjectId = parsed.id;
+              state.selectedTarget = null;
+              saveProjects();
+              refreshAllUI();
+              fitBlueprintToViewport();
+              showToast(`Imported "${parsed.name}"`);
+            } catch (_) {
+              showToast('Invalid AtelierGrid JSON file');
+            } finally {
+              e.target.value = '';
+            }
+          };
+          reader.readAsText(file);
+        });
+
+        document.querySelectorAll('.mobile-view-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.mobileView = btn.dataset.mobileView;
+            document.querySelectorAll('.mobile-view-btn').forEach((b) => {
+              const active = b === btn;
+              b.className = active
+                ? 'mobile-view-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-ink text-alabaster shrink-0'
+                : 'mobile-view-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface border border-stone text-slateMuted shrink-0';
+            });
+            applyResponsivePanes();
+          });
+        });
+
+        // Keyboard Shortcuts
+        document.addEventListener('keydown', (e) => {
+          const tag = document.activeElement?.tagName;
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+          if (e.shiftKey) state.shiftPressed = true;
+          if (e.code === 'Space') state.spacePressed = true;
+
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+            e.preventDefault();
+            if (e.shiftKey) redo();
+            else undo();
+            return;
+          }
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+            e.preventDefault();
+            redo();
+            return;
+          }
+
+          if (e.key === 'Escape') {
+            state.wallDraftStart = null;
+            state.roomDraftStart = null;
+            state.selectedTarget = null;
+            closePresetModal();
+            closeRenameModal();
+            renderInspector();
+            renderBlueprint();
+            return;
+          }
+
+          const keyLower = e.key.toLowerCase();
+          if (keyLower === 'v') { setActiveTool('select'); return; }
+          if (keyLower === 'r') { setActiveTool('room'); return; }
+          if (keyLower === 'w') { setActiveTool('wall'); return; }
+          if (keyLower === 'd') { setActiveTool('door'); return; }
+          if (keyLower === 'g') { setActiveTool('window'); return; }
+          if (keyLower === 'x') { setActiveTool('erase'); return; }
+          if (keyLower === 'h') { setActiveTool('pan'); return; }
+          if (keyLower === 'f' && state.selectedTarget?.kind === 'opening') {
+            flipSelectedOpeningSwing();
+            return;
+          }
+
+          const proj = getActiveProject();
+          if (!proj || !state.selectedTarget) return;
+
+          if (keyLower === 't' && state.selectedTarget.kind === 'item') {
+            const item = proj.items.find((i) => i.id === state.selectedTarget.id);
+            if (item && !item.locked) {
+              pushHistory();
+              item.rotation = ((item.rotation || 0) + 45) % 360;
+              saveProjects();
+              refreshAllUI();
+            }
+          } else if (e.key === 'Delete' || e.key === 'Backspace') {
+            e.preventDefault();
+            deleteSelectedTarget();
+          } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+            if (state.selectedTarget.kind === 'item') {
+              const item = proj.items.find((i) => i.id === state.selectedTarget.id);
+              if (item && !item.locked) {
+                e.preventDefault();
+                const step = 5;
+                if (e.key === 'ArrowUp') item.y -= step;
+                if (e.key === 'ArrowDown') item.y += step;
+                if (e.key === 'ArrowLeft') item.x -= step;
+                if (e.key === 'ArrowRight') item.x += step;
+                saveProjects();
+                renderErgonomicsSummary();
+                renderBlueprint();
+              }
+            }
+          }
+        });
+
+        document.addEventListener('keyup', (e) => {
+          if (!e.shiftKey) state.shiftPressed = false;
+          if (e.code === 'Space') state.spacePressed = false;
+        });
+
+        window.addEventListener('resize', () => {
+          applyResponsivePanes();
+          resizeCanvasToContainer();
+        });
+      }
+
+      function applyResponsivePanes() {
+        const isDesktop = window.innerWidth >= 1024;
+        const panes = {
+          catalog: document.getElementById('pane-catalog'),
+          canvas: document.getElementById('pane-canvas'),
+          inspector: document.getElementById('pane-inspector')
+        };
+
+        Object.entries(panes).forEach(([key, el]) => {
+          if (!el) return;
+          if (isDesktop || state.mobileView === key) {
+            el.classList.remove('hidden');
+          } else {
+            el.classList.add('hidden');
+          }
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(message) {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        const el = document.createElement('div');
+        el.className = 'pointer-events-auto bg-ink text-alabaster border border-stone rounded-xl px-3.5 py-2 shadow-lg text-xs font-medium transition-opacity duration-200';
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.classList.add('opacity-0');
+          setTimeout(() => el.remove(), 220);
+        }, 2400);
+      }
+
+      // Bootstrap Studio
+      loadProjects();
+      bindGlobalEvents();
+      setupCanvasInteractions();
+      refreshAllUI();
+      applyResponsivePanes();
+      resizeCanvasToContainer();
+      fitBlueprintToViewport();
+    })();
+  </script>
+</body>
+</html>
